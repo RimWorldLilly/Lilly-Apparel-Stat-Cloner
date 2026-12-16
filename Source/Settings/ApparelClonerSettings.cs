@@ -9,11 +9,16 @@ namespace Lilly.ApparelStatCloner.Settings
 {
     public sealed class ApparelClonerSettings : ModSettings
     {
+        private const string DefaultDefNamePrefix = "LillyApparelStatCloner_";
+        private const string DefaultLabelSuffix = " - Lilly Copy";
+
         private static readonly string[] DefaultApparelTags =
         {
             "Royal", "RoyalTier2", "RoyalTier3", "RoyalTier5", "RoyalTier6", "RoyalTier7"
         };
 
+        public string DefNamePrefix = DefaultDefNamePrefix;
+        public string LabelSuffix = DefaultLabelSuffix;
         public List<string> SelectedThingDefNames;
         public List<StatValueSetting> StatFactorSettings;
         public List<StatValueSetting> StatOffsetSettings;
@@ -22,12 +27,30 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<string> DisabledTradeTags;
         public List<string> BodyPartGroupNames;
         public List<string> DisabledBodyPartGroupNames;
+        public List<ApparelFilterPreset> FilterPresets;
         public bool UseFixedClothCost = true;
         private bool defaultsInitialized;
+
+        public string EffectiveDefNamePrefix
+        {
+            get
+            {
+                string source = DefNamePrefix ?? DefaultDefNamePrefix;
+                string normalized = new string(source.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
+                return string.IsNullOrEmpty(normalized) ? DefaultDefNamePrefix : normalized;
+            }
+        }
+
+        public string EffectiveLabelSuffix
+        {
+            get { return LabelSuffix ?? DefaultLabelSuffix; }
+        }
 
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Values.Look(ref DefNamePrefix, "defNamePrefix", DefaultDefNamePrefix);
+            Scribe_Values.Look(ref LabelSuffix, "labelSuffix", DefaultLabelSuffix);
             Scribe_Collections.Look(ref SelectedThingDefNames, "selectedThingDefNames", LookMode.Value);
             Scribe_Collections.Look(ref StatFactorSettings, "statFactorSettings", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsetSettings, "statOffsetSettings", LookMode.Deep);
@@ -36,15 +59,19 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref DisabledTradeTags, "disabledTradeTags", LookMode.Value);
             Scribe_Collections.Look(ref BodyPartGroupNames, "bodyPartGroupNames", LookMode.Value);
             Scribe_Collections.Look(ref DisabledBodyPartGroupNames, "disabledBodyPartGroupNames", LookMode.Value);
+            Scribe_Collections.Look(ref FilterPresets, "filterPresets", LookMode.Deep);
             Scribe_Values.Look(ref UseFixedClothCost, "useFixedClothCost", true);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
         }
 
         public void EnsureDefaults()
         {
+            DefNamePrefix ??= DefaultDefNamePrefix;
+            LabelSuffix ??= DefaultLabelSuffix;
             SelectedThingDefNames ??= new List<string>();
             StatFactorSettings ??= new List<StatValueSetting>();
             StatOffsetSettings ??= new List<StatValueSetting>();
+            FilterPresets ??= new List<ApparelFilterPreset>();
 
             if (!defaultsInitialized)
             {
@@ -80,6 +107,7 @@ namespace Lilly.ApparelStatCloner.Settings
             RemoveEmptyAndDuplicateStrings(BodyPartGroupNames);
             RemoveEmptyAndDuplicateStrings(DisabledBodyPartGroupNames);
             RemoveEmptyAndDuplicateStrings(SelectedThingDefNames);
+            FilterPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
         }
 
         private static void EnsureStatEntries(List<StatValueSetting> entries, float defaultValue)

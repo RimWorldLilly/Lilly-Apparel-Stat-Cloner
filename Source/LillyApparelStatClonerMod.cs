@@ -19,6 +19,7 @@ namespace Lilly.ApparelStatCloner
         {
             Instance = this;
             Settings = GetSettings<ApparelClonerSettings>();
+            Settings.EnsureDefaults();
 
             if (!harmonyPatched)
             {
@@ -34,11 +35,45 @@ namespace Lilly.ApparelStatCloner
 
         public override void DoSettingsWindowContents(Rect inRect)
         {
-            Rect buttonRect = inRect.ContractedBy(4f);
-            if (Widgets.ButtonText(buttonRect, "전체 화면 의류 설정 열기"))
-            {
+            Settings.EnsureDefaults();
+
+            Rect area = inRect.ContractedBy(4f);
+            float y = area.y;
+
+            Rect buttonRect = new Rect(area.x, y, area.width, 30f);
+            if (Widgets.ButtonText(buttonRect, "의류 설정 열기"))
                 Find.WindowStack.Add(new ApparelClonerWindow(this));
+            y += 36f;
+
+            Widgets.Label(new Rect(area.x, y, area.width, 42f),
+                "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다. 원본 의류는 변경하지 않으며, 변경한 이름과 복제 설정은 게임 재시작 후 반영됩니다. 의류가 아닌 ThingDef는 처리하지 않습니다.");
+            y += 46f;
+
+            Widgets.Label(new Rect(area.x, y, 150f, 24f), "Def 이름 앞에 추가할 문자열");
+            Rect defNameRect = new Rect(area.x + 154f, y, Mathf.Max(80f, area.width - 154f), 24f);
+            string nextPrefix = Widgets.TextField(defNameRect, Settings.DefNamePrefix);
+            if (nextPrefix != Settings.DefNamePrefix)
+            {
+                Settings.DefNamePrefix = nextPrefix;
+                WriteSettings();
             }
+            y += 28f;
+
+            Widgets.Label(new Rect(area.x, y, 150f, 24f), "Label 뒤에 추가할 문자열");
+            Rect labelRect = new Rect(area.x + 154f, y, Mathf.Max(80f, area.width - 154f), 24f);
+            string nextSuffix = Widgets.TextField(labelRect, Settings.LabelSuffix);
+            if (nextSuffix != Settings.LabelSuffix)
+            {
+                Settings.LabelSuffix = nextSuffix;
+                WriteSettings();
+            }
+            y += 30f;
+
+            string previewDefName = Settings.EffectiveDefNamePrefix + "Apparel_CollarShirt";
+            Widgets.Label(new Rect(area.x, y, area.width, 42f),
+                "생성 예시: " + previewDefName + "  |  셔츠" + Settings.EffectiveLabelSuffix);
+            TooltipHandler.TipRegion(new Rect(area.x, y, area.width, 42f),
+                "DefName에는 영문자, 숫자, 밑줄(_)만 반영됩니다. Label 문자열은 입력한 그대로 붙습니다.");
         }
 
         public override void WriteSettings()

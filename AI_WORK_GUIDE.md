@@ -2,62 +2,105 @@
 
 > 작업 시작 전 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 먼저 읽는다. 공통 빌드·경로·버전·CHANGELOG 규칙은 베이스 README가 기준이다.
 
-## 프로젝트 개요
+## 프로젝트 범위
 
-- 모드 이름: Lilly Apparel Stat Cloner
-- PackageId: `Lilly.ApparelStatCloner`
-- Assembly: `Lilly.ApparelStatCloner.dll`
-- 대상 게임: RimWorld 1.7
-- 목적: 사용자가 선택한 기존 의류 ThingDef를 런타임에 복제하고 공통 스탯 및 의류 속성을 추가 적용한다.
-- Harmony ID: `Lilly.ApparelStatCloner`
+- 모드: Lilly Apparel Stat Cloner
+- PackageId: Lilly.ApparelStatCloner
+- Assembly: Lilly.ApparelStatCloner.dll
+- 대상: RimWorld 1.7
+- 복제 범위: 의류 ThingDef만 지원한다. 무기, 건물, 가구, 식물, 일반 아이템 등 다른 ThingDef 유형으로 확장하지 않는다.
+- 목적: 선택한 원본 의류 ThingDef를 별도 Def로 복제하고 공통 스탯 및 의류 속성을 적용한다.
+- Harmony ID: Lilly.ApparelStatCloner
 
 ## 사용자 확정 UI 사양
 
-- 모드 설정에서 전체 화면 창을 연다.
-- 왼쪽 약 2/3는 모든 의류를 64×64 픽셀 타일로 보여주는 그리드다. 타일 전체가 클릭/선택 영역이며 별도 이름 라벨은 표시하지 않고 툴팁에 라벨과 DefName을 표시한다.
-- 왼쪽 검색은 라벨과 DefName을 대소문자 구분 없이 실시간 필터링한다.
-- 검색 중에도 선택 상태를 유지한다. 검색 결과 전체 선택과 전체 해제를 제공한다.
-- 오른쪽 약 1/3은 선택된 의류에 공통 적용할 설정이며 독립 스크롤을 사용한다.
-- 우측 설정은 Stat Factor, Stat Offset, Apparel Tags, Trade Tags, Covered Body Parts, Costs다.
-- Costs 기본값은 Cloth × 1이며 원본 costList 상속 모드도 제공한다.
-- 설정은 ModSettings에 저장하며 다음 게임 시작 때 생성 Def에 적용한다.
+### 모드 옵션창
+
+- 의류 설정 열기 버튼은 모드 옵션 화면 최상단에 한 줄로 배치한다.
+- 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
+- DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
+- Label 뒤에 붙일 문자열 입력을 제공한다. 기본값은 공백-하이픈-공백 Lilly Copy다.
+- DefName 문자열은 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
+
+### 전체 화면 의류 설정창
+
+- 좌측 필터, 중앙 의류 타일, 우측 공통 설정의 3단 구성이다.
+- 기본 너비 비율은 필터 약 1/6, 의류 목록 약 4/6, 설정 약 1/6이다. 작은 해상도에서는 사이드 패널 최소 너비를 우선한다.
+- 중앙은 64×64 타일을 사용하며 타일 전체가 선택 영역이다.
+- 중앙 검색은 표시 이름, DefName, 출처 모드 이름, PackageId를 검색한다.
+- 전체 선택 수, 현재 필터 결과 수, 현재 결과 중 선택 수를 별도로 표시한다.
+- 필터 결과 전체 선택, 필터 결과 선택 해제, 전체 선택 해제를 제공한다.
+- 필터는 선택 상태를 변경하지 않는다. 필터 해제/변경만으로 기존 선택이 해제되어서는 안 된다.
+
+### 필터 규칙
+
+- 출처 모드: ThingDef.modContentPack 기준. 표시 이름은 모드 이름, 식별 키는 PackageId 우선.
+- 의류 카테고리: ThingDef.thingCategories.
+- Apparel Tags: ThingDef.apparel.tags.
+- Trade Tags: ThingDef.tradeTags.
+- 착용 부위: ThingDef.apparel.bodyPartGroups.
+- 착용 레이어: ThingDef.apparel.layers.
+- 같은 그룹 안의 다중 선택은 OR, 그룹 사이에는 AND를 적용한다.
+- 선택만 필터는 현재 선택된 복제 대상만 표시한다.
+- 각 필터 항목에 전체 의류 수와 현재 선택된 의류 수를 표시한다.
+- 필터 초기화와 필터 프리셋 저장/적용/삭제를 제공한다.
+- 필터 프리셋은 ModSettings에 저장한다.
+
+### 우측 공통 설정
+
+- Stat Factor와 Stat Offset 이름은 표시 이름 [StatDefName] 형태로 표시한다.
+- 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
+- 스탯 검색은 표시 이름, DefName, 설명을 대상으로 한다.
+- 비용, Stat Factor, Stat Offset, Apparel Tags, Trade Tags, Covered Body Parts 설정은 접기/펼치기 가능하게 유지한다.
+- Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
 
 ## 주요 파일
 
 | 경로 | 역할 |
 |---|---|
-| `Source/LillyApparelStatClonerMod.cs` | 모드 진입점, Harmony 초기화, 옵션 화면 진입 |
-| `Source/Settings/ApparelClonerSettings.cs` | 게임 전역 설정 저장 및 기본값 구성 |
-| `Source/Settings/StatValueSetting.cs` | StatDef별 선택 여부와 숫자 저장 |
-| `Source/Generation/ApparelDefGenerator.cs` | ThingDef 얕은 복제, 속성별 독립 리스트 구성, DefDatabase 등록 |
-| `Source/Generation/ApparelTradeTagUtility.cs` | 상인 StockGenerator에서 태그 수집 |
-| `Source/Defs/ApparelStatFactorsExtension.cs` | 바닐라 ThingDef에 없는 의류 Stat Factor 데이터 |
-| `Source/Patches/StatWorker_ApparelFactorsPatch.cs` | 착용 중인 의류의 Stat Factor 반영 |
-| `Source/Initialization/ApparelDefBootstrap.cs` | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
-| `Source/UI/ApparelClonerWindow.cs` | 전체 화면 선택/설정 UI |
-| `Build.bat` | .NET 10 Release 빌드 |
+| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사 저장 |
+| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 저장 |
+| Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
+| Source/Settings/StatValueSetting.cs | StatDef별 사용 여부와 숫자 저장 |
+| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, DefDatabase 등록 |
+| Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
+| Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |
+| Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |
+| Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
+| Source/UI/ApparelClonerWindow.cs | 3단 전체 화면 UI, 필터, 선택, 스탯 편집 |
 
 ## 구현상 중요한 점
 
-- `Lilly.ApparelStatCloner.UI`처럼 `UI`로 끝나는 네임스페이스 안에서는 게임의 정적 UI 클래스가 네임스페이스 이름에 가려질 수 있다. 화면 크기 등 게임 UI 전역 멤버를 참조할 때는 `UI.screenWidth` 대신 `global::Verse.UI.screenWidth`처럼 완전 수식 이름을 사용한다. `ApparelClonerWindow.cs`의 전체 화면 크기 참조도 이 규칙을 따른다.
+- 원본 Def를 수정하지 않는다. 선택한 원본 의류 ThingDef를 settings.EffectiveDefNamePrefix + source.defName으로 복제한다.
+- 생성 Label은 원본 Label 뒤에 settings.EffectiveLabelSuffix를 붙인다.
+- 현재 모드의 생성 Def는 modContentPack == mod.Content로 원본 목록과 생성 대상에서 제외한다.
+- 충돌하는 DefName을 덮어쓰거나 숫자를 덧붙여 임의로 바꾸지 않는다. 경고 로그를 남기고 건너뛴다.
+- ThingDef와 ApparelProperties를 얕은 복제한 뒤 변경할 목록(statBases, equippedStatOffsets, tradeTags, costList, modExtensions, apparel.tags, apparel.bodyPartGroups, apparel.layers, 관련 목록)은 새 리스트로 구성한다.
+- 생성 Def는 DefDatabase<ThingDef>.Add로 등록한다. 기존 Def의 shortHash를 복사하지 않고 생성 DefName으로 고유 shortHash를 계산한 뒤 InitializeShortHashDictionary를 갱신한다.
+- ShortHashGiver.GiveAllShortHashes()를 다시 호출하지 않는다.
+- RimWorld 1.7 ThingDef의 equippedStatOffsets를 Offset에 사용한다. Stat Factor는 ApparelStatFactorsExtension에 저장하고 Harmony postfix에서 적용한다.
+- Trade Tags의 자동 발견은 기존 ApparelTradeTagUtility 구현을 유지한다.
+- 복제 Def는 시작 시 등록한다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
+- UI 네임스페이스 안에서 게임의 정적 UI 타입을 참조할 때는 global::Verse.UI처럼 완전 수식 이름을 사용한다.
+- 필터는 UI에 보이는 항목만 바꾼다. 필터 조작으로 복제 대상 선택 목록을 변경하지 않는다.
 
-- 원본 Def를 수정하지 않는다. 선택한 원본 Def를 `LillyApparelStatCloner_` 접두사로 복제한다.
-- `ThingDef`와 `ApparelProperties`를 얕은 복제한 뒤 변경할 목록(`statBases`, `equippedStatOffsets`, `tradeTags`, `costList`, `modExtensions`, `apparel.tags`, `apparel.bodyPartGroups`, `apparel.layers`, 관련 목록)은 새 리스트로 구성한다.
-- 생성 Def는 `DefDatabase<ThingDef>.Add`로 등록한다. 기존 Def의 shortHash를 복사하지 않고 생성 DefName으로 고유 shortHash를 계산한 뒤 `InitializeShortHashDictionary`를 갱신한다. 생성 후 `ApparelProperties.ResetStaticData()`와 `PawnApparelGenerator.Reset()`으로 착용/의류 후보 캐시도 다시 만든다.
-- `ShortHashGiver.GiveAllShortHashes()`를 다시 호출하지 않는다. 게임 시작 시 이미 등록된 다른 모든 Def의 non-zero shortHash를 중복 할당할 수 있기 때문이다.
-- RimWorld 1.7 `ThingDef`에는 `equippedStatOffsets`가 있으나 의류용 `statFactors` 목록은 없다. Stat Factor는 `ApparelStatFactorsExtension`에 저장하고 `StatWorker.GetValueUnfinalized` Harmony postfix에서 착용 의류 기준으로 적용한다.
-- Stat Offset은 `ThingDef.equippedStatOffsets`에 적용한다.
-- 상인 태그는 `TraderKindDef.stockGenerators`의 `tradeTag`, `tradeTags*` 멤버를 반사 조회하고 기본 `BasicClothing`, `Clothing`, `Armor`를 포함한다. 실제 모든 DLC/모드 상인 구현에서의 완전성은 게임 내 검증이 필요하다.
-- BodyPartGroups는 게임에 등록된 `BodyPartGroupDef` 전체를 기본 선택한다. Apparel Tags 기본값은 LillyDress `Apparel_Base.xml`의 Royal 계열 목록이다.
-- 생성된 Def는 시작 시 한 번 등록한다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거/덮어쓰기하지 않는다.
-- UI Stat Factor/Offset 슬라이더는 안전한 범용 범위가 확인되지 않아 초기 버전에는 숫자 입력만 제공한다.
+## 검증 및 인수인계 규칙
 
-## 미검증 항목 및 후속 작업
+- 실제 컴파일은 사용자의 RimWorld 1.7 DLL과 .NET SDK 10 환경에서 Build.bat으로 검증한다. 컴파일하지 않은 상태에서 성공했다고 보고하지 않는다.
+- 검증 스크립트는 검사만 수행하고 자동 빌드를 실행하지 않는다.
+- 모든 커밋은 CHANGELOG.txt를 갱신한다.
+- About/About.xml의 PATCH 버전은 누적 Git 커밋 수와 일치시킨다. 기능 추가/삭제 시 MINOR를 올린다.
+- 다음 AI는 이 문서와 README.MD, [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 먼저 읽는다.
 
-- 이 초기 패키지는 코드 작성 상태다. 현재 작업 환경에는 .NET SDK와 RimWorld 1.7 참조 DLL이 없어 컴파일 또는 게임 실행 테스트를 수행하지 못했다.
-- Def 생성 시점, 사용자 모드의 추가 필드/DefModExtension 호환성, shortHash 초기화 및 UI 레이아웃은 실제 게임에서 확인해야 한다.
-- 1.7 빌드 오류가 나면 `RimWorldModBase README.MD`를 다시 읽고 API가 실제 1.7 참조 DLL에 존재하는지 확인한 뒤 수정한다. 존재하지 않는 API를 추정해 유지하지 않는다.
-- 설정은 게임 전역 ModSettings 저장을 사용한다. 세이브별 옵션으로 변경하지 않는다.
+## 검증 필요 항목
+
+- UI 패널 최소 너비 및 작은 해상도의 레이아웃
+- DLC/모드의 출처 PackageId 표기
+- ThingCategoryDef, Apparel Tags, Trade Tags, BodyPartGroupDef, ApparelLayerDef 필터의 실제 데이터 완전성
+- 필터 프리셋 저장/불러오기
+- DefName 접두사 및 Label 접미사 변경 후 복제 Def 생성
+- StatDef 툴팁과 현지화 중복 이름 구분
+- shortHash 초기화 및 의류 후보 캐시 갱신
 
 ## 참조
 

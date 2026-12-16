@@ -1,24 +1,57 @@
 # Lilly Apparel Stat Cloner
 
-RimWorld 1.7 모드. 선택한 기존 의류 Def를 복제하고 공통 Stat Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts 및 제작 비용을 적용합니다.
+RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts 및 제작 비용을 적용합니다. 무기·건물·가구 등 다른 ThingDef 유형은 대상이 아닙니다.
 
-## 설정 사용법
+## 모드 옵션
 
-1. 모드를 활성화하고 게임을 실행합니다.
-2. 옵션의 모드 설정에서 **의류 스탯 복제**를 선택합니다.
-3. 전체 화면 창 왼쪽에서 복제할 의류를 선택합니다. 타일/클릭 영역은 64×64 px이며 이름은 툴팁으로 확인할 수 있습니다.
-4. 검색으로 의류를 필터링하고 검색 결과 전체 선택 또는 전체 해제를 사용합니다.
-5. 오른쪽에서 선택 의류에 공통 적용할 스탯 및 태그를 설정합니다.
-6. 창을 닫아 설정을 저장한 뒤 게임을 재시작합니다. 복제 Def는 다음 시작 시 등록됩니다.
+모드 옵션 화면에서 다음 값을 설정합니다.
 
-## 제작 비용
+- **Def 이름 앞에 추가할 문자열**: 기본값은 LillyApparelStatCloner_ 입니다. 생성 DefName 앞에 붙습니다. DefName에는 영문자, 숫자, 밑줄만 반영됩니다.
+- **Label 뒤에 추가할 문자열**: 기본값은 공백-하이픈-공백 Lilly Copy 입니다. 원본 표시 이름 뒤에 그대로 붙습니다.
+- **의류 설정 열기**: 전체 화면 의류 복제 설정 창을 엽니다.
 
-기본은 Cloth × 1이며 원본 `costList` 상속으로 변경할 수 있습니다.
+이름 변경은 게임 재시작 후 생성되는 복제 Def에 반영됩니다. 기존 생성 Def와 같은 이름이 이미 있으면 중복 생성하지 않고 로그에 경고를 남깁니다.
+
+## 의류 설정창
+
+화면은 필터 약 1/6, 의류 타일 목록 약 4/6, 공통 설정 약 1/6을 기준으로 배치됩니다. 낮은 해상도에서는 양쪽 패널에 최소 너비를 적용합니다.
+
+### 필터
+
+- 출처 모드: ThingDef의 ModContentPack 이름으로 표시하고 PackageId를 식별 키로 사용합니다.
+- 카테고리: 의류 ThingDef의 thingCategories.
+- Apparel Tags / Trade Tags: 원본 의류 Def에 등록된 태그.
+- 착용 부위: apparel.bodyPartGroups.
+- 착용 레이어: apparel.layers.
+- 같은 그룹 안의 다중 선택은 OR, 서로 다른 그룹은 AND로 결합합니다.
+- 선택만 보기, 필터 초기화, 현재 필터 조합 저장/적용/삭제를 지원합니다.
+- 필터 항목에는 해당 조건에 속한 의류의 전체 수와 선택 수가 표시됩니다.
+
+필터는 표시 결과만 변경하며, 기존 복제 대상 선택을 해제하지 않습니다.
+
+### 의류 선택
+
+- 검색은 표시 이름, DefName, 출처 모드 이름, PackageId를 대상으로 합니다.
+- 타일/클릭 영역은 64×64 px입니다.
+- 전체 선택 수, 현재 검색/필터 결과 수, 결과 중 선택 수를 표시합니다.
+- 필터 결과 전체 선택, 필터 결과 선택 해제, 전체 선택 해제를 제공합니다.
+
+### 공통 설정
+
+- Stat Factor / Stat Offset 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다.
+- 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
+- 스탯 검색은 표시 이름, DefName, 설명을 대상으로 합니다.
+- Apparel Tags, Trade Tags, Covered Body Parts, Costs 설정을 제공합니다.
+- 비용 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
+
+## 저장 및 생성 시점
+
+선택 대상, 공통 설정, 필터 프리셋, DefName 접두사, Label 접미사는 ModSettings에 저장됩니다. 복제 Def는 게임 시작 시 등록됩니다. 설정을 변경한 뒤에는 게임을 재시작해야 합니다.
+
+원본 Def는 수정하지 않습니다. 현재 생성 이름이 이미 존재하면 충돌하는 Def를 덮어쓰지 않고 건너뜁니다.
 
 ## 빌드
 
-모드 루트에서 `Build.bat`을 실행합니다. .NET SDK 10, RimWorld 1.7 게임 루트 DLL 및 Harmony 3.0 참조가 필요합니다. 경로 및 빌드 규칙은 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 따릅니다.
+모드 루트에서 Build.bat을 실행합니다. .NET SDK 10, RimWorld 1.7 게임 루트 DLL 및 Harmony 3.0 참조가 필요합니다. 경로 및 빌드 규칙은 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 따릅니다.
 
-## 주의
-
-현재 패키지는 초기 구현 초안이며, 이 작업 환경에 게임 DLL과 .NET SDK가 없어 컴파일/인게임 테스트가 완료되지 않았습니다. 실제 사용 전 Build.bat과 게임 로그로 검증해야 합니다.
+실제 컴파일 및 인게임 검증은 사용자 환경의 RimWorld 1.7 설치에서 수행해야 합니다.

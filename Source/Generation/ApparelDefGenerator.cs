@@ -11,7 +11,6 @@ namespace Lilly.ApparelStatCloner.Generation
 {
     public static class ApparelDefGenerator
     {
-        private const string GeneratedPrefix = "LillyApparelStatCloner_";
         private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ApparelInterferenceCache = typeof(ApparelProperties).GetField("interferingBodyPartGroups", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -20,27 +19,32 @@ namespace Lilly.ApparelStatCloner.Generation
             if (settings == null || content == null) return;
             settings.EnsureDefaults();
 
+            string prefix = settings.EffectiveDefNamePrefix;
+            string labelSuffix = settings.EffectiveLabelSuffix;
             var usedHashes = new HashSet<ushort>(DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             bool addedAny = false;
 
             foreach (string sourceName in settings.SelectedThingDefNames.ToList())
             {
                 ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(sourceName);
-                if (source == null || source.apparel == null || source.defName.StartsWith(GeneratedPrefix, StringComparison.Ordinal))
+                if (source == null || source.apparel == null || source.modContentPack == content)
                 {
-                    Log.Warning("[Lilly Apparel Stat Cloner] 선택한 원본 의류를 찾지 못했거나 의류 Def가 아닙니다: " + sourceName);
+                    Log.Warning("[Lilly Apparel Stat Cloner] 선택한 원본 의류를 찾지 못했거나 복제 대상 모드의 생성 Def입니다: " + sourceName);
                     continue;
                 }
 
-                string cloneName = GeneratedPrefix + source.defName;
+                string cloneName = prefix + source.defName;
                 if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
+                {
+                    Log.Warning("[Lilly Apparel Stat Cloner] 동일한 DefName이 이미 존재하여 생성하지 않았습니다: " + cloneName);
                     continue;
+                }
 
                 try
                 {
                     ThingDef clone = CloneThingDef(source);
                     clone.defName = cloneName;
-                    clone.label = (source.label.NullOrEmpty() ? source.defName : source.label) + " (복제)";
+                    clone.label = (source.label.NullOrEmpty() ? source.defName : source.label) + labelSuffix;
                     clone.description = source.description;
                     clone.ClearCachedData();
                     clone.modContentPack = content;
