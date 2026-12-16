@@ -21,6 +21,9 @@
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
 - Label 뒤에 붙일 문자열 입력을 제공한다. 기본값은 공백-하이픈-공백 Lilly Copy다.
 - DefName 문자열은 ASCII 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
+- 제작 비용은 모드 옵션에서 관리한다. `UseCustomCost`가 켜지면 `CustomCostMaterials` 목록의 ThingDefName과 개별 수량으로 costList를 대체한다. 기본 목록은 Cloth 1개이며 원본 비용 상속도 선택할 수 있다.
+- 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
+- 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 
 ### 전체 화면 의류 설정창
 
@@ -51,7 +54,7 @@
 
 - 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
 - 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
-- Stat Factor, Stat Offset, 의류 공통 설정을 3열로 제공한다. 왼쪽은 Factor, 중앙은 Offset, 오른쪽은 비용/Apparel Tags/Trade Tags/Covered Body Parts다.
+- Stat Factor, Stat Offset, 의류 공통 설정을 3열로 제공한다. 왼쪽은 Factor, 중앙은 Offset, 오른쪽은 Apparel Tags/Trade Tags/Covered Body Parts다. 제작 비용은 모드 옵션으로 이동했다.
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
 - 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
@@ -59,17 +62,18 @@
 - StatFactor/Offset 설정 목록은 번역 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
 - 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
 - 활성화된 Factor/Offset 항목 수를 표시한다.
-- Stat Factor/Offset, UseFixedClothCost, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
+- Stat Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
 - Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
 
 ## 주요 파일
 
 | 경로 | 역할 |
 |---|---|
-| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사 저장 |
+| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사 및 제작 비용 설정 |
 | Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 저장 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
 | Source/Settings/StatValueSetting.cs | StatDef별 사용 여부와 숫자 저장 |
+| Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
 | Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, DefDatabase 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |

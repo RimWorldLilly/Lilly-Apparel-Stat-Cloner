@@ -163,14 +163,33 @@ namespace Lilly.ApparelStatCloner.Generation
 
         private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)
         {
-            if (!settings.UseFixedClothCost) return;
-            ThingDef cloth = ThingDefOf.Cloth;
-            if (cloth == null)
+            // When disabled, retain the cloned source apparel's original costList.
+            if (!settings.UseCustomCost) return;
+
+            var customCosts = new List<ThingDefCountClass>();
+            foreach (ApparelCostSetting entry in settings.CustomCostMaterials)
             {
-                Log.Warning("[Lilly Apparel Stat Cloner] Cloth Def를 찾지 못해 원본 제작 비용을 유지합니다: " + clone.defName);
+                if (entry == null || entry.Count <= 0 || string.IsNullOrWhiteSpace(entry.ThingDefName))
+                    continue;
+
+                ThingDef material = DefDatabase<ThingDef>.GetNamedSilentFail(entry.ThingDefName);
+                if (material == null)
+                {
+                    Log.Warning("[Lilly Apparel Stat Cloner] 제작 재료를 찾지 못했습니다: "
+                        + entry.ThingDefName + " (" + clone.defName + ")");
+                    continue;
+                }
+
+                customCosts.Add(new ThingDefCountClass(material, entry.Count));
+            }
+
+            if (settings.CustomCostMaterials.Count > 0 && customCosts.Count == 0)
+            {
+                Log.Warning("[Lilly Apparel Stat Cloner] 유효한 제작 재료가 없어 원본 비용을 유지합니다: " + clone.defName);
                 return;
             }
-            clone.costList = new List<ThingDefCountClass> { new ThingDefCountClass(cloth, 1) };
+
+            clone.costList = customCosts;
             clone.costListForDifficulty = null;
         }
 

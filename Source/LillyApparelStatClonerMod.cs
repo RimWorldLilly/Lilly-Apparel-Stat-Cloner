@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -11,6 +15,10 @@ namespace Lilly.ApparelStatCloner
     {
         public const string HarmonyId = "Lilly.ApparelStatCloner";
         private static bool harmonyPatched;
+        private Vector2 settingsScroll;
+        private List<ThingDef> availableCostMaterials;
+        private readonly Dictionary<string, string> costCountBuffers =
+            new Dictionary<string, string>(StringComparer.Ordinal);
 
         public static LillyApparelStatClonerMod Instance { get; private set; }
         public ApparelClonerSettings Settings { get; }
@@ -38,11 +46,16 @@ namespace Lilly.ApparelStatCloner
             Settings.EnsureDefaults();
 
             Rect area = inRect.ContractedBy(4f);
-            float y = area.y;
+            float estimatedHeight = 360f;
+            if (Settings.UseCustomCost)
+                estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
+            Rect viewRect = new Rect(0f, 0f, area.width, Mathf.Max(area.height, estimatedHeight));
+            Widgets.BeginScrollView(area, ref settingsScroll, viewRect);
 
+            float y = 0f;
             float buttonGap = 8f;
-            float buttonWidth = (area.width - buttonGap) / 2f;
-            Rect apparelButtonRect = new Rect(area.x, y, buttonWidth, 30f);
+            float buttonWidth = (viewRect.width - buttonGap) / 2f;
+            Rect apparelButtonRect = new Rect(0f, y, buttonWidth, 30f);
             Rect statButtonRect = new Rect(apparelButtonRect.xMax + buttonGap, y, buttonWidth, 30f);
             if (Widgets.ButtonText(apparelButtonRect, "의류 설정 열기"))
                 Find.WindowStack.Add(new ApparelClonerWindow(this));
@@ -50,12 +63,12 @@ namespace Lilly.ApparelStatCloner
                 Find.WindowStack.Add(new StatSettingsWindow(this));
             y += 36f;
 
-            Widgets.Label(new Rect(area.x, y, area.width, 58f),
+            Widgets.Label(new Rect(0f, y, viewRect.width, 58f),
                 "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다.\n원본 의류는 변경하지 않으며, 이름과 복제 설정은 게임 재시작 후 반영됩니다.\n의류가 아닌 ThingDef는 처리하지 않습니다.");
             y += 62f;
 
-            Widgets.Label(new Rect(area.x, y, 150f, 24f), "Def 이름 앞에 추가할 문자열");
-            Rect defNameRect = new Rect(area.x + 154f, y, Mathf.Max(80f, area.width - 154f), 24f);
+            Widgets.Label(new Rect(0f, y, 150f, 24f), "Def 이름 앞에 추가할 문자열");
+            Rect defNameRect = new Rect(154f, y, Mathf.Max(80f, viewRect.width - 154f), 24f);
             string nextPrefix = Widgets.TextField(defNameRect, Settings.DefNamePrefix);
             if (nextPrefix != Settings.DefNamePrefix)
             {
@@ -64,8 +77,8 @@ namespace Lilly.ApparelStatCloner
             }
             y += 28f;
 
-            Widgets.Label(new Rect(area.x, y, 150f, 24f), "Label 뒤에 추가할 문자열");
-            Rect labelRect = new Rect(area.x + 154f, y, Mathf.Max(80f, area.width - 154f), 24f);
+            Widgets.Label(new Rect(0f, y, 150f, 24f), "Label 뒤에 추가할 문자열");
+            Rect labelRect = new Rect(154f, y, Mathf.Max(80f, viewRect.width - 154f), 24f);
             string nextSuffix = Widgets.TextField(labelRect, Settings.LabelSuffix);
             if (nextSuffix != Settings.LabelSuffix)
             {
@@ -75,10 +88,159 @@ namespace Lilly.ApparelStatCloner
             y += 30f;
 
             string previewDefName = Settings.EffectiveDefNamePrefix + "Apparel_CollarShirt";
-            Widgets.Label(new Rect(area.x, y, area.width, 42f),
+            Widgets.Label(new Rect(0f, y, viewRect.width, 42f),
                 "생성 예시: " + previewDefName + "  |  셔츠" + Settings.EffectiveLabelSuffix);
-            TooltipHandler.TipRegion(new Rect(area.x, y, area.width, 42f),
+            TooltipHandler.TipRegion(new Rect(0f, y, viewRect.width, 42f),
                 "DefName에는 영문자, 숫자, 밑줄(_)만 반영됩니다. Label 문자열은 입력한 그대로 붙습니다.");
+            y += 50f;
+
+            Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 제작 비용");
+            y += 27f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "직접 설정한 재료 사용", Settings.UseCustomCost))
+            {
+                Settings.UseCustomCost = true;
+                WriteSettings();
+            }
+            y += 25f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "원본 의류 비용 상속", !Settings.UseCustomCost))
+            {
+                Settings.UseCustomCost = false;
+                WriteSettings();
+            }
+            y += 28f;
+
+            if (Settings.UseCustomCost)
+            {
+                Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                    "재료 목록 (기본값: 천 1개)");
+                y += 26f;
+
+                for (int i = 0; i < Settings.CustomCostMaterials.Count; i++)
+                {
+                    ApparelCostSetting entry = Settings.CustomCostMaterials[i];
+                    if (entry == null) continue;
+
+                    ThingDef material = DefDatabase<ThingDef>.GetNamedSilentFail(entry.ThingDefName);
+                    string materialLabel = material != null
+                        ? material.LabelCap.ToString() + " [" + material.defName + "]"
+                        : "찾을 수 없는 재료 [" + entry.ThingDefName + "]";
+
+                    float removeWidth = 28f;
+                    float countWidth = 76f;
+                    float materialWidth = Mathf.Max(100f, viewRect.width - countWidth - removeWidth - 12f);
+                    Rect materialRect = new Rect(0f, y, materialWidth, 26f);
+                    Rect countRect = new Rect(materialRect.xMax + 4f, y, countWidth, 26f);
+                    Rect removeRect = new Rect(countRect.xMax + 4f, y, removeWidth, 26f);
+
+                    if (Widgets.ButtonText(materialRect, materialLabel))
+                        ShowCostMaterialMenu(entry);
+
+                    if (!costCountBuffers.TryGetValue(entry.ThingDefName, out string countBuffer))
+                        countBuffer = entry.Count.ToString(CultureInfo.InvariantCulture);
+                    GUI.SetNextControlName("LillyApparelStatCloner_CostCount_" + entry.ThingDefName);
+                    string changedCount = Widgets.TextField(countRect, countBuffer);
+                    costCountBuffers[entry.ThingDefName] = changedCount;
+                    if (int.TryParse(changedCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+                        && count > 0 && count != entry.Count)
+                    {
+                        entry.Count = count;
+                        WriteSettings();
+                    }
+
+                    if (Widgets.ButtonText(removeRect, "X"))
+                    {
+                        Settings.CustomCostMaterials.RemoveAt(i--);
+                        costCountBuffers.Remove(entry.ThingDefName);
+                        WriteSettings();
+                    }
+                    TooltipHandler.TipRegion(countRect, "해당 재료의 필요 수량입니다. 1 이상의 정수를 입력합니다.");
+                    y += 30f;
+                }
+
+                if (Widgets.ButtonText(new Rect(0f, y, viewRect.width, 28f), "재료 추가"))
+                    ShowCostMaterialMenu(null);
+                y += 32f;
+
+                if (Settings.CustomCostMaterials.Count == 0)
+                    Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                        "재료가 없습니다. 이 상태에서는 제작 비용이 0입니다.");
+            }
+            else
+            {
+                Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                    "선택한 원본 의류의 제작 재료와 수량을 그대로 사용합니다.");
+            }
+
+            Widgets.EndScrollView();
+        }
+
+        private void ShowCostMaterialMenu(ApparelCostSetting editingEntry)
+        {
+            List<ThingDef> choices = GetAvailableCostMaterials()
+                .Where(material => !Settings.CustomCostMaterials.Any(entry =>
+                    entry != null && entry != editingEntry
+                    && string.Equals(entry.ThingDefName, material.defName, StringComparison.Ordinal)))
+                .ToList();
+
+            var options = new List<FloatMenuOption>();
+            foreach (ThingDef material in choices)
+            {
+                ThingDef captured = material;
+                string label = captured.LabelCap.ToString() + " [" + captured.defName + "]";
+                options.Add(new FloatMenuOption(label, () => SetCostMaterial(editingEntry, captured)));
+            }
+
+            if (options.Count == 0)
+            {
+                Messages.Message("선택할 수 있는 재료가 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void SetCostMaterial(ApparelCostSetting editingEntry, ThingDef material)
+        {
+            if (material == null) return;
+
+            if (editingEntry == null)
+            {
+                if (Settings.CustomCostMaterials.Any(entry => entry != null && entry.ThingDefName == material.defName))
+                    return;
+
+                Settings.CustomCostMaterials.Add(new ApparelCostSetting(material.defName, 1));
+            }
+            else
+            {
+                string previousName = editingEntry.ThingDefName;
+                if (Settings.CustomCostMaterials.Any(entry => entry != null && entry != editingEntry
+                    && entry.ThingDefName == material.defName))
+                    return;
+
+                editingEntry.ThingDefName = material.defName;
+                costCountBuffers.Remove(previousName);
+            }
+
+            WriteSettings();
+        }
+
+        private List<ThingDef> GetAvailableCostMaterials()
+        {
+            if (availableCostMaterials == null)
+            {
+                availableCostMaterials = DefDatabase<ThingDef>.AllDefsListForReading
+                    .Where(def => def != null
+                        && def.category == ThingCategory.Item
+                        && def.apparel == null
+                        && def.equipmentType == EquipmentType.None)
+                    .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(def => def.defName, StringComparer.Ordinal)
+                    .ToList();
+            }
+
+            return availableCostMaterials;
         }
 
         public override void WriteSettings()

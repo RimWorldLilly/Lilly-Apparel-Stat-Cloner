@@ -10,12 +10,13 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - **Label 뒤에 추가할 문자열**: 기본값은 공백-하이픈-공백 Lilly Copy 입니다. 원본 표시 이름 뒤에 그대로 붙습니다.
 - **의류 설정 열기**: 전체 화면 의류 복제 설정 창을 엽니다.
 - **스탯 설정**: 전체 화면 스탯 관리 창을 엽니다. Factor와 Offset을 별도 목록에서 검색하고 편집합니다.
+- **제작 비용**: 복제 의류에 적용할 재료와 수량을 직접 설정하거나 원본 의류의 비용을 상속합니다. 기본 직접 비용은 Cloth 1개입니다.
 
 이름 변경은 게임 재시작 후 생성되는 복제 Def에 반영됩니다. 기존 생성 Def와 같은 이름이 이미 있으면 중복 생성하지 않고 로그에 경고를 남깁니다.
 
 ## 의류 설정창
 
-화면은 좌측 필터 약 1/6, 의류 타일 목록 약 5/6의 2단 구성입니다. 낮은 해상도에서는 필터 최소 너비를 적용합니다. 비용, Apparel Tags, Trade Tags, Covered Body Parts를 포함한 모든 공통 설정은 별도 스탯 관리 창으로 이동했습니다.
+화면은 좌측 필터 약 1/6, 의류 타일 목록 약 5/6의 2단 구성입니다. 낮은 해상도에서는 필터 최소 너비를 적용합니다. Apparel Tags, Trade Tags, Covered Body Parts는 별도 스탯 관리 창에서 관리하고, 제작 비용은 모드 옵션에서 관리합니다.
 
 ### 필터
 
@@ -42,8 +43,8 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 ### 별도 스탯 및 의류 공통 설정 창
 
 - Stat Factor, Stat Offset, 의류 공통 설정을 3열로 관리합니다.
-- 오른쪽 공통 설정 영역에서 Costs, Apparel Tags, Trade Tags, Covered Body Parts를 관리합니다.
-- 비용 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
+- 오른쪽 공통 설정 영역에서 Apparel Tags, Trade Tags, Covered Body Parts를 관리합니다.
+- 제작 비용은 모드 옵션에서 관리합니다. 직접 설정 모드에서는 여러 종류의 재료를 추가하고 재료별 정수 수량을 지정할 수 있습니다. 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
 - Apparel Tags는 직접 추가/삭제할 수 있고, Trade Tags와 Covered Body Parts는 체크로 적용 여부를 관리합니다.
 - Stat Factor / Stat Offset을 좌우 독립 스크롤 목록으로 관리합니다.
 - 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다. 표시 이름이 같으면 StatDefName 순으로 고정 정렬해 목록 위치가 바뀌지 않도록 합니다.

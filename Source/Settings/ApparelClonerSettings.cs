@@ -28,7 +28,11 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<string> BodyPartGroupNames;
         public List<string> DisabledBodyPartGroupNames;
         public List<ApparelFilterPreset> FilterPresets;
-        public bool UseFixedClothCost = true;
+        // Legacy setting retained to migrate saves created before custom material costs.
+        private bool legacyUseFixedClothCost = true;
+        public bool UseCustomCost = true;
+        public List<ApparelCostSetting> CustomCostMaterials;
+        private bool customCostDefaultsInitialized;
         private bool defaultsInitialized;
 
         public string EffectiveDefNamePrefix
@@ -61,7 +65,10 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref BodyPartGroupNames, "bodyPartGroupNames", LookMode.Value);
             Scribe_Collections.Look(ref DisabledBodyPartGroupNames, "disabledBodyPartGroupNames", LookMode.Value);
             Scribe_Collections.Look(ref FilterPresets, "filterPresets", LookMode.Deep);
-            Scribe_Values.Look(ref UseFixedClothCost, "useFixedClothCost", true);
+            Scribe_Values.Look(ref legacyUseFixedClothCost, "useFixedClothCost", true);
+            Scribe_Values.Look(ref UseCustomCost, "useCustomCost", legacyUseFixedClothCost);
+            Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
+            Scribe_Values.Look(ref customCostDefaultsInitialized, "customCostDefaultsInitialized", false);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
         }
 
@@ -73,6 +80,22 @@ namespace Lilly.ApparelStatCloner.Settings
             StatFactorSettings ??= new List<StatValueSetting>();
             StatOffsetSettings ??= new List<StatValueSetting>();
             FilterPresets ??= new List<ApparelFilterPreset>();
+            CustomCostMaterials ??= new List<ApparelCostSetting>();
+
+            if (!customCostDefaultsInitialized)
+            {
+                if (CustomCostMaterials.Count > 0)
+                {
+                    customCostDefaultsInitialized = true;
+                }
+                else if (ThingDefOf.Cloth != null)
+                {
+                    CustomCostMaterials.Add(new ApparelCostSetting(ThingDefOf.Cloth.defName, 1));
+                    customCostDefaultsInitialized = true;
+                }
+            }
+
+            CustomCostMaterials.RemoveAll(entry => entry == null || entry.Count <= 0);
 
             if (!defaultsInitialized)
             {

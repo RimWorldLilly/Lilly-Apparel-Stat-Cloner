@@ -29,7 +29,6 @@ namespace Lilly.ApparelStatCloner.UI
         private string searchText = string.Empty;
         private string newApparelTag = string.Empty;
         private string newTradeTag = string.Empty;
-        private bool showCost = true;
         private bool showApparelTagSettings;
         private bool showTradeTagSettings;
         private bool showBodyPartSettings;
@@ -120,7 +119,6 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "의류 공통 설정");
 
             float contentHeight = 0f;
-            contentHeight += 27f + (showCost ? 53f : 0f);
             contentHeight += 27f + (showApparelTagSettings ? settings.ApparelTags.Count * 26f + 30f : 0f);
             contentHeight += 27f + (showTradeTagSettings ? allTradeTags.Count * 24f + 30f : 0f);
             contentHeight += 27f + (showBodyPartSettings ? allBodyPartGroups.Count * 24f : 0f);
@@ -130,23 +128,10 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.BeginScrollView(scrollRect, ref commonSettingsScroll, viewRect);
 
             float y = 0f;
-            DrawCostSettings(viewRect.width, ref y);
             DrawApparelTags(viewRect.width, ref y);
             DrawTradeTags(viewRect.width, ref y);
             DrawBodyPartGroups(viewRect.width, ref y);
             Widgets.EndScrollView();
-        }
-
-        private void DrawCostSettings(float width, ref float y)
-        {
-            showCost = DrawSectionHeader("Costs", showCost, width, ref y);
-            if (!showCost) return;
-            if (Widgets.RadioButtonLabeled(new Rect(0f, y, width, 24f), "천 1개 고정", settings.UseFixedClothCost))
-                settings.UseFixedClothCost = true;
-            y += 25f;
-            if (Widgets.RadioButtonLabeled(new Rect(0f, y, width, 24f), "원본 비용 상속", !settings.UseFixedClothCost))
-                settings.UseFixedClothCost = false;
-            y += 28f;
         }
 
         private void DrawApparelTags(float width, ref float y)
