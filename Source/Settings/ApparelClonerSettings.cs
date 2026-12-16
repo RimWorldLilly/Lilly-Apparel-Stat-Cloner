@@ -123,11 +123,23 @@ namespace Lilly.ApparelStatCloner.Settings
             }
 
             entries.RemoveAll(x => x == null || string.IsNullOrEmpty(x.StatDefName));
+            // Localized labels can be identical across different StatDefs (for example,
+            // multiple stats translated as "Insulation"). Always use StatDefName as a stable
+            // secondary key so List.Sort never has to choose an arbitrary order for ties.
             entries.Sort((a, b) =>
             {
                 StatDef da = DefDatabase<StatDef>.GetNamedSilentFail(a.StatDefName);
                 StatDef db = DefDatabase<StatDef>.GetNamedSilentFail(b.StatDefName);
-                return string.Compare(da?.label ?? a.StatDefName, db?.label ?? b.StatDefName, StringComparison.OrdinalIgnoreCase);
+                string labelA = da?.label ?? a.StatDefName;
+                string labelB = db?.label ?? b.StatDefName;
+
+                int labelCompare = string.Compare(labelA, labelB, StringComparison.OrdinalIgnoreCase);
+                if (labelCompare != 0) return labelCompare;
+
+                int defNameCompare = string.Compare(a.StatDefName, b.StatDefName, StringComparison.OrdinalIgnoreCase);
+                if (defNameCompare != 0) return defNameCompare;
+
+                return string.Compare(a.StatDefName, b.StatDefName, StringComparison.Ordinal);
             });
         }
 

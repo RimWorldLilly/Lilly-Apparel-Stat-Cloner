@@ -46,7 +46,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - 비용 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
 - Apparel Tags는 직접 추가/삭제할 수 있고, Trade Tags와 Covered Body Parts는 체크로 적용 여부를 관리합니다.
 - Stat Factor / Stat Offset을 좌우 독립 스크롤 목록으로 관리합니다.
-- 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다.
+- 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다. 표시 이름이 같으면 StatDefName 순으로 고정 정렬해 목록 위치가 바뀌지 않도록 합니다.
 - 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
 - 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽에 적용됩니다.
 - Factor와 Offset 목록 각각의 상단 드롭다운에서 `전체 항목` 또는 StatDef를 정의한 모드를 선택할 수 있습니다. 두 목록의 모드 선택은 독립적이며 기존 이름/DefName/설명 검색과 함께 적용됩니다.
