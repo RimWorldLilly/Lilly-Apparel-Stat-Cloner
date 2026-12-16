@@ -39,6 +39,8 @@
 
 ## 구현상 중요한 점
 
+- `Lilly.ApparelStatCloner.UI`처럼 `UI`로 끝나는 네임스페이스 안에서는 게임의 정적 UI 클래스가 네임스페이스 이름에 가려질 수 있다. 화면 크기 등 게임 UI 전역 멤버를 참조할 때는 `UI.screenWidth` 대신 `global::Verse.UI.screenWidth`처럼 완전 수식 이름을 사용한다. `ApparelClonerWindow.cs`의 전체 화면 크기 참조도 이 규칙을 따른다.
+
 - 원본 Def를 수정하지 않는다. 선택한 원본 Def를 `LillyApparelStatCloner_` 접두사로 복제한다.
 - `ThingDef`와 `ApparelProperties`를 얕은 복제한 뒤 변경할 목록(`statBases`, `equippedStatOffsets`, `tradeTags`, `costList`, `modExtensions`, `apparel.tags`, `apparel.bodyPartGroups`, `apparel.layers`, 관련 목록)은 새 리스트로 구성한다.
 - 생성 Def는 `DefDatabase<ThingDef>.Add`로 등록한다. 기존 Def의 shortHash를 복사하지 않고 생성 DefName으로 고유 shortHash를 계산한 뒤 `InitializeShortHashDictionary`를 갱신한다. 생성 후 `ApparelProperties.ResetStaticData()`와 `PawnApparelGenerator.Reset()`으로 착용/의류 후보 캐시도 다시 만든다.
