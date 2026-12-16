@@ -100,6 +100,11 @@ namespace Lilly.ApparelStatCloner.Settings
             FilterPresets ??= new List<ApparelFilterPreset>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
             RecipeUserDefNames ??= new List<string>();
+            // Keep the built-in tailoring bench available and preselected in the
+            // Add/Replace picker without changing the user's current recipe mode.
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("Lilly_ClothingTable") != null
+                && !RecipeUserDefNames.Contains("Lilly_ClothingTable"))
+                RecipeUserDefNames.Add("Lilly_ClothingTable");
 
             if (!customCostDefaultsInitialized)
             {
