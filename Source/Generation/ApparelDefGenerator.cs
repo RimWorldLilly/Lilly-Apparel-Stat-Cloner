@@ -81,12 +81,50 @@ namespace Lilly.ApparelStatCloner.Generation
 
             if (addedAny)
             {
+                RefreshThingCategoryCaches(generatedApparelDefs);
                 GenerateRecipeDefsForApparel(generatedApparelDefs);
                 RefreshWorkTableRecipeCaches();
                 DefDatabase<ThingDef>.InitializeShortHashDictionary();
                 ApparelProperties.ResetStaticData();
                 PawnApparelGenerator.Reset();
             }
+        }
+
+        private static void RefreshThingCategoryCaches(List<ThingDef> generatedApparelDefs)
+        {
+            var affectedCategories = new HashSet<ThingCategoryDef>();
+
+            foreach (ThingDef apparelDef in generatedApparelDefs)
+            {
+                if (apparelDef == null || apparelDef.thingCategories == null)
+                    continue;
+
+                foreach (ThingCategoryDef category in apparelDef.thingCategories)
+                {
+                    if (category == null)
+                        continue;
+
+                    if (category.childThingDefs == null)
+                        category.childThingDefs = new List<ThingDef>();
+
+                    if (!category.childThingDefs.Contains(apparelDef))
+                        category.childThingDefs.Add(apparelDef);
+
+                    // Parent categories cache all items from their descendants too.
+                    for (ThingCategoryDef current = category; current != null; current = current.parent)
+                        affectedCategories.Add(current);
+                }
+            }
+
+            // The game normally builds these caches before late-generated apparel Defs exist.
+            foreach (ThingCategoryDef category in affectedCategories)
+                category.ResolveReferences();
+
+            // Rebuild the default storage filter so new storable apparel is included.
+            StorageSettings.ResetStaticData();
+
+            Log.Message("[Lilly Apparel Stat Cloner] 보관 필터 카테고리 캐시 갱신: "
+                + generatedApparelDefs.Count + "개 복제 의류");
         }
 
         private static void GenerateRecipeDefsForApparel(List<ThingDef> generatedApparelDefs)
