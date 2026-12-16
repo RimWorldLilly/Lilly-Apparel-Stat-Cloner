@@ -1,3 +1,7 @@
+v1.8.22
+- [수정] 게임 시작 후 생성되는 복제 의류를 ThingCategoryDef 카테고리 목록에도 등록하고 정렬·하위 항목 캐시를 갱신해 보관 구역 및 보관 건물 필터에 표시되도록 수정
+- [수정] 복제 의류 추가 후 StorageSettings의 기본 보관 필터 캐시 초기화
+
 v1.8.21
 - [수정] 전용 의류 제작대를 DoBillsMakeApparel의 fixedBillGiverDefs에 등록해 폰이 실제 의류 제작 작업 대상으로 검색하도록 수정
 
