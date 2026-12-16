@@ -14,6 +14,13 @@ namespace Lilly.ApparelStatCloner.Generation
         private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ApparelInterferenceCache = typeof(ApparelProperties).GetField("interferingBodyPartGroups", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ThingDefAllRecipesCache = typeof(ThingDef).GetField("allRecipesCached", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly Dictionary<ThingDef, ThingDef> GeneratedApparelSources =
+            new Dictionary<ThingDef, ThingDef>();
+
+        public static IEnumerable<KeyValuePair<ThingDef, ThingDef>> GeneratedApparelSourceEntries
+        {
+            get { return GeneratedApparelSources; }
+        }
 
         public static void Generate(ApparelClonerSettings settings, ModContentPack content)
         {
@@ -69,6 +76,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
                     DefDatabase<ThingDef>.Add(clone);
                     clone.PostSetIndices();
+                    GeneratedApparelSources[clone] = source;
                     generatedApparelDefs.Add(clone);
                     addedAny = true;
                     Log.Message("[Lilly Apparel Stat Cloner] 의류 Def 생성: " + source.defName + " -> " + clone.defName);
@@ -88,6 +96,13 @@ namespace Lilly.ApparelStatCloner.Generation
                 ApparelProperties.ResetStaticData();
                 PawnApparelGenerator.Reset();
             }
+        }
+
+        public static bool TryGetGeneratedApparelSource(ThingDef generatedApparel, out ThingDef sourceApparel)
+        {
+            sourceApparel = null;
+            return generatedApparel != null
+                && GeneratedApparelSources.TryGetValue(generatedApparel, out sourceApparel);
         }
 
         private static void RefreshThingCategoryCaches(List<ThingDef> generatedApparelDefs)

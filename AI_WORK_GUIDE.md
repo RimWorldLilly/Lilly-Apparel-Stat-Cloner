@@ -84,6 +84,7 @@
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |
 | Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |
+| Source/Patches/StorageSettings_ClonedApparelFilterPatch.cs | 기존 저장소 필터에 원본 의류의 허용 상태를 복제하고 복제 의류별 개별 차단 상태를 저장 |
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
 | Source/UI/ApparelClonerWindow.cs | 2단 전체 화면 UI, 필터 및 의류 선택 |
 | Source/UI/StatSettingsWindow.cs | 전체 화면 Stat Bases/Factor/Offset 및 의류 공통 설정 관리 |
@@ -100,7 +101,7 @@
 - RimWorld 1.7 ThingDef의 equippedStatOffsets를 Offset에 사용한다. Stat Factor는 ApparelStatFactorsExtension에 저장하고 Harmony postfix에서 적용한다.
 - Trade Tags의 자동 발견은 기존 ApparelTradeTagUtility 구현을 유지한다.
 - 전용 의류 작업대는 `RecipeMakerProperties.recipeUsers`뿐 아니라 바닐라 `DoBillsMakeApparel.fixedBillGiverDefs`에도 등록해야 한다. 전자는 작업 지시의 레시피 표시/허용 작업대를, 후자는 폰이 의류 제작 작업 대상으로 검색할 건물을 결정한다. 둘 중 하나만 설정하면 레시피가 표시되더라도 실제 작업이 시작되지 않을 수 있다.
-- 복제 Def는 `LongEventHandler.ExecuteWhenFinished` 시점에 등록한다. 기본 Def 로딩 이후 생성하기 때문에 `DefDatabase<ThingDef>.Add`만으로는 보관 필터의 `ThingCategoryDef.childThingDefs`와 `SortedChildThingDefs`/`allChildThingDefsCached`가 갱신되지 않는다. 생성한 각 복제 의류를 할당된 `ThingCategoryDef.childThingDefs`에 중복 없이 추가하고, 해당 카테고리 및 모든 상위 카테고리에 `ResolveReferences()`를 호출해 정렬 목록과 하위 항목 캐시를 다시 만든다. 이어서 `StorageSettings.ResetStaticData()`를 호출해 `EverStorableFixedSettings` 캐시를 무효화한다. `ThingCategoryNodeDatabase.FinalizeInit()` 전체를 다시 호출하면 기존 childCategories/childThingDefs가 중복 등록될 수 있으므로 재호출하지 않는다. 일반 `DefGenerator.GenerateImpliedDefs_PreResolve` 단계가 이미 지나갔으므로, `ApparelDefGenerator.Generate`는 `RecipeDefGenerator.ImpliedRecipeDefs()`를 다시 열거해 생성 의류를 결과물로 하는 RecipeDef만 `DefGenerator.AddImpliedDef<RecipeDef>`로 추가 등록하고 즉시 `ResolveReferences()`를 호출한다. 이후 `ThingDef.allRecipesCached`를 반사로 초기화해 제작대의 `AllRecipes`가 갱신되게 한다. `recipeMaker == null`인 복제 의류에는 자동 제작 RecipeDef가 만들어지지 않는다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
+- 복제 Def는 `LongEventHandler.ExecuteWhenFinished` 시점에 등록한다. 기본 Def 로딩 이후 생성하기 때문에 `DefDatabase<ThingDef>.Add`만으로는 보관 필터의 `ThingCategoryDef.childThingDefs`와 `SortedChildThingDefs`/`allChildThingDefsCached`가 갱신되지 않는다. 생성한 각 복제 의류를 할당된 `ThingCategoryDef.childThingDefs`에 중복 없이 추가하고, 해당 카테고리 및 모든 상위 카테고리에 `ResolveReferences()`를 호출해 정렬 목록과 하위 항목 캐시를 다시 만든다. 이어서 `StorageSettings.ResetStaticData()`를 호출해 `EverStorableFixedSettings` 캐시를 무효화한다. `ThingCategoryNodeDatabase.FinalizeInit()` 전체를 다시 호출하면 기존 childCategories/childThingDefs가 중복 등록될 수 있으므로 재호출하지 않는다. 기존 `StorageSettings.filter`는 개별 `ThingDef` 허용 HashSet을 저장하므로 카테고리 갱신만으로 이미 저장된 저장소 필터가 새 복제 의류를 자동 허용하지 않는다. `StorageSettings.ExposeData` Postfix에서 `PostLoadInit` 시 원본 의류가 허용되어 있고 복제 의류가 아직 허용되지 않았다면 복제 의류도 허용 목록에 추가한다. 사용자가 복제 의류를 개별 차단한 상태는 `StorageSettings` 노드의 별도 Def 목록으로 저장해 재로드 때 자동 허용으로 덮어쓰지 않는다. `ThingFilter.SetAllow(ThingDef,bool)`로 개별 차단 상태를 기록하고 `CopyAllowancesFrom` 시 차단 목록도 복사한다. 일반 `DefGenerator.GenerateImpliedDefs_PreResolve` 단계가 이미 지나갔으므로, `ApparelDefGenerator.Generate`는 `RecipeDefGenerator.ImpliedRecipeDefs()`를 다시 열거해 생성 의류를 결과물로 하는 RecipeDef만 `DefGenerator.AddImpliedDef<RecipeDef>`로 추가 등록하고 즉시 `ResolveReferences()`를 호출한다. 이후 `ThingDef.allRecipesCached`를 반사로 초기화해 제작대의 `AllRecipes`가 갱신되게 한다. `recipeMaker == null`인 복제 의류에는 자동 제작 RecipeDef가 만들어지지 않는다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
 - UI 네임스페이스 안에서 게임의 정적 UI 타입을 참조할 때는 global::Verse.UI처럼 완전 수식 이름을 사용한다.
 - 필터는 UI에 보이는 항목만 바꾼다. 필터 조작으로 복제 대상 선택 목록을 변경하지 않는다.
 - 필터 카운트는 창 생성 시 전체 의류를 한 번 순회해 사전 색인한다. GUI 프레임마다 개별 필터 키마다 allApparel 전체를 LINQ Count로 순회하지 않는다.
@@ -118,6 +119,9 @@
 
 ## 검증 필요 항목
 
+- 기존 저장 구역/저장 건물의 필터에서 원본 의류 허용 상태가 복제 의류에 이관되는지 확인
+- 복제 의류를 저장 필터에서 개별 차단한 뒤 저장/재로드해 차단 상태가 유지되는지 확인
+- 저장 필터 복사/저장고 그룹 설정 복사 시 개별 차단 상태가 유지되는지 확인
 - `Lilly_ClothingTable`에서 복제 의류 작업 지시 추가 후 폰이 실제로 작업을 시작하는지 확인
 - UI 패널 최소 너비 및 작은 해상도의 레이아웃
 - DLC/모드의 출처 PackageId 표기
