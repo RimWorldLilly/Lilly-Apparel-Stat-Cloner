@@ -24,6 +24,7 @@
 - 제작 비용은 모드 옵션에서 관리한다. `UseCustomCost`가 켜지면 `CustomCostMaterials` 목록의 ThingDefName과 개별 수량으로 costList를 대체한다. 기본 목록은 Cloth 1개이며 원본 비용 상속도 선택할 수 있다.
 - 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
+- 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
 
 ### 전체 화면 의류 설정창
 
@@ -88,7 +89,7 @@
 - 생성 Label은 원본 Label 뒤에 settings.EffectiveLabelSuffix를 붙인다.
 - 현재 모드의 생성 Def는 modContentPack == mod.Content로 원본 목록과 생성 대상에서 제외한다.
 - 충돌하는 DefName을 덮어쓰거나 숫자를 덧붙여 임의로 바꾸지 않는다. 경고 로그를 남기고 건너뛴다.
-- ThingDef와 ApparelProperties를 얕은 복제한 뒤 변경할 목록(statBases, equippedStatOffsets, tradeTags, costList, modExtensions, apparel.tags, apparel.bodyPartGroups, apparel.layers, 관련 목록)은 새 리스트로 구성한다.
+- ThingDef와 ApparelProperties를 얕은 복제한 뒤 변경할 목록(statBases, equippedStatOffsets, tradeTags, thingCategories, costList, modExtensions, apparel.tags, apparel.bodyPartGroups, apparel.layers, 관련 목록)은 새 리스트로 구성한다.
 - 생성 Def는 DefDatabase<ThingDef>.Add로 등록한다. 기존 Def의 shortHash를 복사하지 않고 생성 DefName으로 고유 shortHash를 계산한 뒤 InitializeShortHashDictionary를 갱신한다.
 - ShortHashGiver.GiveAllShortHashes()를 다시 호출하지 않는다.
 - RimWorld 1.7 ThingDef의 equippedStatOffsets를 Offset에 사용한다. Stat Factor는 ApparelStatFactorsExtension에 저장하고 Harmony postfix에서 적용한다.

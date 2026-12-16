@@ -47,6 +47,7 @@ namespace Lilly.ApparelStatCloner
 
             Rect area = inRect.ContractedBy(4f);
             float estimatedHeight = 360f;
+            estimatedHeight += 42f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
             Rect viewRect = new Rect(0f, 0f, area.width, Mathf.Max(area.height, estimatedHeight));
@@ -93,6 +94,20 @@ namespace Lilly.ApparelStatCloner
             TooltipHandler.TipRegion(new Rect(0f, y, viewRect.width, 42f),
                 "DefName에는 영문자, 숫자, 밑줄(_)만 반영됩니다. Label 문자열은 입력한 그대로 붙습니다.");
             y += 50f;
+
+            bool replaceCategories = Settings.ReplaceThingCategoriesWithLillyCostumesCategory;
+            Rect categoryOptionRect = new Rect(0f, y, viewRect.width, 26f);
+            Widgets.CheckboxLabeled(categoryOptionRect,
+                "thingCategories를 Lilly_Costumes_Category로 교체", ref replaceCategories);
+            if (replaceCategories != Settings.ReplaceThingCategoriesWithLillyCostumesCategory)
+            {
+                Settings.ReplaceThingCategoriesWithLillyCostumesCategory = replaceCategories;
+                WriteSettings();
+            }
+            TooltipHandler.TipRegion(categoryOptionRect,
+                "체크하면 복제 의류의 thingCategories를 Lilly_Costumes_Category 하나로 교체합니다. "
+                + "원본 의류 Def의 카테고리는 변경하지 않습니다. 해제하면 원본 카테고리를 유지합니다.");
+            y += 32f;
 
             Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 제작 비용");
             y += 27f;

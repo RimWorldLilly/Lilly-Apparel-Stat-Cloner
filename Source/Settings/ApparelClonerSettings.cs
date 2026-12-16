@@ -32,6 +32,7 @@ namespace Lilly.ApparelStatCloner.Settings
         private bool legacyUseFixedClothCost = true;
         public bool UseCustomCost = true;
         public List<ApparelCostSetting> CustomCostMaterials;
+        public bool ReplaceThingCategoriesWithLillyCostumesCategory;
         private bool customCostDefaultsInitialized;
         private bool defaultsInitialized;
 
@@ -68,6 +69,8 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Values.Look(ref legacyUseFixedClothCost, "useFixedClothCost", true);
             Scribe_Values.Look(ref UseCustomCost, "useCustomCost", legacyUseFixedClothCost);
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
+            Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
+                "replaceThingCategoriesWithLillyCostumesCategory", false);
             Scribe_Values.Look(ref customCostDefaultsInitialized, "customCostDefaultsInitialized", false);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
         }

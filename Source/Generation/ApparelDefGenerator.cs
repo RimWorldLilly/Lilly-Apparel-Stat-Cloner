@@ -58,6 +58,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     ApplyApparelTags(clone, settings);
                     ApplyTradeTags(clone, settings);
                     ApplyBodyPartGroups(clone, settings);
+                    ApplyThingCategoryOverride(clone, settings);
                     ApplyCosts(clone, settings);
                     PrepareApparelProperties(clone);
 
@@ -87,6 +88,8 @@ namespace Lilly.ApparelStatCloner.Generation
             clone.statBases = CloneStatModifiers(source.statBases);
             clone.equippedStatOffsets = CloneStatModifiers(source.equippedStatOffsets);
             clone.tradeTags = source.tradeTags == null ? new List<string>() : new List<string>(source.tradeTags);
+            clone.thingCategories = source.thingCategories == null
+                ? new List<ThingCategoryDef>() : new List<ThingCategoryDef>(source.thingCategories);
             clone.costList = CloneCostList(source.costList);
             clone.modExtensions = source.modExtensions == null ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
 
@@ -159,6 +162,24 @@ namespace Lilly.ApparelStatCloner.Generation
                 if (group != null && !clone.apparel.bodyPartGroups.Contains(group))
                     clone.apparel.bodyPartGroups.Add(group);
             }
+        }
+
+        private static void ApplyThingCategoryOverride(ThingDef clone, ApparelClonerSettings settings)
+        {
+            if (!settings.ReplaceThingCategoriesWithLillyCostumesCategory)
+                return;
+
+            ThingCategoryDef category = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Lilly_Costumes_Category");
+            if (category == null)
+            {
+                Log.Warning("[Lilly Apparel Stat Cloner] Lilly_Costumes_Category를 찾지 못해 원본 thingCategories를 유지합니다: "
+                    + clone.defName);
+                return;
+            }
+
+            // Equivalent to an XML thingCategories list with Inherit="False":
+            // use only the requested category on the clone, without modifying the source Def.
+            clone.thingCategories = new List<ThingCategoryDef> { category };
         }
 
         private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)
