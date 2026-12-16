@@ -56,16 +56,17 @@
 
 - 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
 - 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
-- Stat Factor, Stat Offset, 의류 공통 설정을 3열로 제공한다. 왼쪽은 Factor, 중앙은 Offset, 오른쪽은 Apparel Tags/Trade Tags/Covered Body Parts다. 제작 비용은 모드 옵션으로 이동했다.
+- Stat Bases, Stat Factor, Stat Offset, 의류 공통 설정을 4열로 제공한다. 왼쪽부터 Stat Bases, Factor, Offset, Apparel Tags/Trade Tags/Covered Body Parts 순서다. 제작 비용은 모드 옵션으로 이동했다.
+- Stat Bases는 `StatBaseSettings`에 StatDef별 Enabled/Value를 저장한다. 활성화된 항목만 복제 ThingDef의 `statBases`에서 기존 StatModifier 값을 교체하거나 새 항목으로 추가한다. 비활성 항목은 원본 `statBases` 값을 유지한다. 원본 Def는 변경하지 않는다.
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
 - 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
 - Factor와 Offset 목록 각각의 상단에 모드 필터 드롭다운을 제공한다. 기본 선택은 `전체 항목`이며 StatDef.modContentPack의 PackageId 기준으로 모드별 필터링한다. 모드 필터와 텍스트 검색은 AND로 결합하고 두 목록의 선택은 독립적으로 유지한다.
-- StatFactor/Offset 설정 목록은 번역 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
+- StatBase/Factor/Offset 설정 목록은 번역 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
 - 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
 - 활성화된 Factor/Offset 항목 수를 표시한다.
-- Stat Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
-- Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
+- Stat Bases/Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
+- Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
 
 ## 주요 파일
 
@@ -74,7 +75,7 @@
 | Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 레시피 제작대 및 제작 비용 설정 |
 | Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 저장 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
-| Source/Settings/StatValueSetting.cs | StatDef별 사용 여부와 숫자 저장 |
+| Source/Settings/StatValueSetting.cs | StatDef별 Stat Bases/Factor/Offset 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
 | Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, 레시피 제작대 설정 적용, DefDatabase 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
@@ -82,7 +83,7 @@
 | Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
 | Source/UI/ApparelClonerWindow.cs | 2단 전체 화면 UI, 필터 및 의류 선택 |
-| Source/UI/StatSettingsWindow.cs | 전체 화면 Stat Factor/Offset 및 의류 공통 설정 관리 |
+| Source/UI/StatSettingsWindow.cs | 전체 화면 Stat Bases/Factor/Offset 및 의류 공통 설정 관리 |
 
 ## 구현상 중요한 점
 

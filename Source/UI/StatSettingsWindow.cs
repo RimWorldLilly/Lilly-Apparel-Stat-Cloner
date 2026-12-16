@@ -23,6 +23,7 @@ namespace Lilly.ApparelStatCloner.UI
         private readonly ApparelClonerSettings settings;
         private readonly List<string> allTradeTags;
         private readonly List<BodyPartGroupDef> allBodyPartGroups;
+        private Vector2 statBaseScroll;
         private Vector2 factorScroll;
         private Vector2 offsetScroll;
         private Vector2 commonSettingsScroll;
@@ -38,6 +39,7 @@ namespace Lilly.ApparelStatCloner.UI
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> statModLabels =
             new Dictionary<string, string>(StringComparer.Ordinal);
+        private string statBaseModFilter = AllStatModsFilter;
         private string factorModFilter = AllStatModsFilter;
         private string offsetModFilter = AllStatModsFilter;
         private readonly Dictionary<string, string> numericBuffers =
@@ -85,24 +87,28 @@ namespace Lilly.ApparelStatCloner.UI
             searchText = Widgets.TextField(searchRect, searchText);
             TooltipHandler.TipRegion(searchRect, "번역된 스탯 이름, StatDefName 또는 설명으로 검색합니다.");
 
-            int visibleCount = settings.StatFactorSettings.Count(IsVisible);
+            int visibleCount = settings.StatBaseSettings.Count(IsVisible);
+            int baseEnabled = settings.StatBaseSettings.Count(x => x != null && x.Enabled);
             int factorEnabled = settings.StatFactorSettings.Count(x => x != null && x.Enabled);
             int offsetEnabled = settings.StatOffsetSettings.Count(x => x != null && x.Enabled);
             Widgets.Label(new Rect(content.x, content.y + 58f, content.width, 23f),
-                "전체 StatDef " + settings.StatFactorSettings.Count + "개"
+                "전체 StatDef " + settings.StatBaseSettings.Count + "개"
                 + "  |  검색 결과 " + visibleCount + "개"
+                + "  |  Base 적용 " + baseEnabled + "개"
                 + "  |  Factor 적용 " + factorEnabled + "개"
                 + "  |  Offset 적용 " + offsetEnabled + "개");
 
             float paneY = content.y + 84f;
             float paneHeight = content.height - 84f;
-            float paneWidth = (content.width - PaneGap * 2f) / 3f;
-            Rect factorRect = new Rect(content.x, paneY, paneWidth, paneHeight);
+            float paneWidth = (content.width - PaneGap * 3f) / 4f;
+            Rect baseRect = new Rect(content.x, paneY, paneWidth, paneHeight);
+            Rect factorRect = new Rect(baseRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
             Rect offsetRect = new Rect(factorRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
             Rect commonRect = new Rect(offsetRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
 
-            DrawStatPane(factorRect, "Stat Factor (배율)", settings.StatFactorSettings, true, ref factorScroll);
-            DrawStatPane(offsetRect, "Stat Offset (가산)", settings.StatOffsetSettings, false, ref offsetScroll);
+            DrawStatPane(baseRect, "Stat Bases (기본값)", settings.StatBaseSettings, "base", ref statBaseScroll);
+            DrawStatPane(factorRect, "Stat Factor (배율)", settings.StatFactorSettings, "factor", ref factorScroll);
+            DrawStatPane(offsetRect, "Stat Offset (가산)", settings.StatOffsetSettings, "offset", ref offsetScroll);
             DrawCommonSettingsPane(commonRect);
         }
 
@@ -224,12 +230,13 @@ namespace Lilly.ApparelStatCloner.UI
             if (!list.Contains(trimmed)) list.Add(trimmed);
         }
 
-        private void DrawStatPane(Rect rect, string title, List<StatValueSetting> entries, bool factor, ref Vector2 scroll)
+        private void DrawStatPane(Rect rect, string title, List<StatValueSetting> entries, string paneKey, ref Vector2 scroll)
         {
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(7f);
 
-            string selectedMod = factor ? factorModFilter : offsetModFilter;
+            string selectedMod = paneKey == "base" ? statBaseModFilter
+                : paneKey == "factor" ? factorModFilter : offsetModFilter;
             List<StatValueSetting> visible = entries
                 .Where(entry => IsVisible(entry, selectedMod))
                 .ToList();
@@ -241,7 +248,7 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.Label(titleRect, title + "  (" + enabledVisible + " / " + visible.Count + ")");
             string filterLabel = GetStatModFilterLabel(selectedMod) + " ▼";
             if (Widgets.ButtonText(filterRect, filterLabel))
-                ShowStatModFilterMenu(factor);
+                ShowStatModFilterMenu(paneKey);
             TooltipHandler.TipRegion(filterRect, "StatDef를 정의한 모드별로 목록을 필터링합니다. 현재: "
                 + GetStatModFilterLabel(selectedMod));
 
@@ -267,7 +274,7 @@ namespace Lilly.ApparelStatCloner.UI
                 Widgets.CheckboxLabeled(checkRect, displayName, ref enabled);
                 entry.Enabled = enabled;
 
-                string key = (factor ? "factor:" : "offset:") + entry.StatDefName;
+                string key = paneKey + ":" + entry.StatDefName;
                 if (!numericBuffers.TryGetValue(key, out string buffer))
                     buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
 
@@ -276,7 +283,7 @@ namespace Lilly.ApparelStatCloner.UI
                 // Give every numeric field a stable, unique IMGUI name so keyboard focus cannot
                 // be confused between the two panes or neighboring StatDef rows.
                 string controlName = "LillyApparelStatCloner_"
-                    + (factor ? "Factor_" : "Offset_") + entry.StatDefName;
+                    + (paneKey == "base" ? "Base_" : paneKey == "factor" ? "Factor_" : "Offset_") + entry.StatDefName;
                 GUI.SetNextControlName(controlName);
                 string changed = Widgets.TextField(valueRect, buffer);
                 numericBuffers[key] = changed;
@@ -286,7 +293,8 @@ namespace Lilly.ApparelStatCloner.UI
 
                 string tooltip = "표시 이름: " + translatedName
                     + "\nStatDefName: " + entry.StatDefName
-                    + "\n적용 방식: " + (factor ? "Stat Factor (배율)" : "Stat Offset (가산)")
+                    + "\n적용 방식: " + (paneKey == "base" ? "Stat Bases (기본값)"
+                        : paneKey == "factor" ? "Stat Factor (배율)" : "Stat Offset (가산)")
                     + "\n\n" + description;
                 TooltipHandler.TipRegion(rowRect, tooltip);
                 y += RowHeight;
@@ -331,26 +339,31 @@ namespace Lilly.ApparelStatCloner.UI
             }
         }
 
-        private void ShowStatModFilterMenu(bool factor)
+        private void ShowStatModFilterMenu(string paneKey)
         {
             var options = new List<FloatMenuOption>
             {
-                new FloatMenuOption("전체 항목", () => SetStatModFilter(factor, AllStatModsFilter))
+                new FloatMenuOption("전체 항목", () => SetStatModFilter(paneKey, AllStatModsFilter))
             };
 
             foreach (StatModFilter filter in statModFilters)
             {
                 string packageId = filter.PackageId;
                 string label = filter.Label;
-                options.Add(new FloatMenuOption(label, () => SetStatModFilter(factor, packageId)));
+                options.Add(new FloatMenuOption(label, () => SetStatModFilter(paneKey, packageId)));
             }
 
             Find.WindowStack.Add(new FloatMenu(options));
         }
 
-        private void SetStatModFilter(bool factor, string packageId)
+        private void SetStatModFilter(string paneKey, string packageId)
         {
-            if (factor)
+            if (paneKey == "base")
+            {
+                statBaseModFilter = packageId;
+                statBaseScroll = Vector2.zero;
+            }
+            else if (paneKey == "factor")
             {
                 factorModFilter = packageId;
                 factorScroll = Vector2.zero;

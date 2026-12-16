@@ -55,6 +55,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     clone.index = ushort.MaxValue;
                     clone.ResolveDefNameHash();
 
+                    ApplyStatBases(clone, settings);
                     ApplyStatOffsets(clone, settings);
                     ApplyStatFactors(clone, settings);
                     ApplyApparelTags(clone, settings);
@@ -185,6 +186,21 @@ namespace Lilly.ApparelStatCloner.Generation
         {
             if (source == null) return null;
             return source.Select(x => x == null ? null : new ThingDefCountClass(x.thingDef, x.count) { stuff = x.stuff }).ToList();
+        }
+
+        private static void ApplyStatBases(ThingDef clone, ApparelClonerSettings settings)
+        {
+            foreach (StatValueSetting entry in settings.StatBaseSettings.Where(x => x.Enabled))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat == null) continue;
+
+                StatModifier existing = clone.statBases.FirstOrDefault(x => x != null && x.stat == stat);
+                if (existing != null)
+                    existing.value = entry.Value;
+                else
+                    clone.statBases.Add(new StatModifier { stat = stat, value = entry.Value });
+            }
         }
 
         private static void ApplyStatOffsets(ThingDef clone, ApparelClonerSettings settings)

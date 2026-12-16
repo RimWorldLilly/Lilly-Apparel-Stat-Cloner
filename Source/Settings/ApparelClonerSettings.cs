@@ -28,6 +28,7 @@ namespace Lilly.ApparelStatCloner.Settings
         public string DefNamePrefix = DefaultDefNamePrefix;
         public string LabelSuffix = DefaultLabelSuffix;
         public List<string> SelectedThingDefNames;
+        public List<StatValueSetting> StatBaseSettings;
         public List<StatValueSetting> StatFactorSettings;
         public List<StatValueSetting> StatOffsetSettings;
         public List<string> ApparelTags;
@@ -68,6 +69,7 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Values.Look(ref DefNamePrefix, "defNamePrefix", DefaultDefNamePrefix);
             Scribe_Values.Look(ref LabelSuffix, "labelSuffix", DefaultLabelSuffix);
             Scribe_Collections.Look(ref SelectedThingDefNames, "selectedThingDefNames", LookMode.Value);
+            Scribe_Collections.Look(ref StatBaseSettings, "statBaseSettings", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactorSettings, "statFactorSettings", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsetSettings, "statOffsetSettings", LookMode.Deep);
             Scribe_Collections.Look(ref ApparelTags, "apparelTags", LookMode.Value);
@@ -92,6 +94,7 @@ namespace Lilly.ApparelStatCloner.Settings
             DefNamePrefix ??= DefaultDefNamePrefix;
             LabelSuffix ??= DefaultLabelSuffix;
             SelectedThingDefNames ??= new List<string>();
+            StatBaseSettings ??= new List<StatValueSetting>();
             StatFactorSettings ??= new List<StatValueSetting>();
             StatOffsetSettings ??= new List<StatValueSetting>();
             FilterPresets ??= new List<ApparelFilterPreset>();
@@ -138,6 +141,7 @@ namespace Lilly.ApparelStatCloner.Settings
             foreach (BodyPartGroupDef group in DefDatabase<BodyPartGroupDef>.AllDefsListForReading)
                 if (!disabledGroups.Contains(group.defName) && !BodyPartGroupNames.Contains(group.defName)) BodyPartGroupNames.Add(group.defName);
 
+            EnsureStatEntries(StatBaseSettings, 0f);
             EnsureStatEntries(StatFactorSettings, 1f);
             EnsureStatEntries(StatOffsetSettings, 0f);
 

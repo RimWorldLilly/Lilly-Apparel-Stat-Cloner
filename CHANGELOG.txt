@@ -1,3 +1,8 @@
+v1.7.17
+- [추가] 스탯 관리창 가장 왼쪽에 Stat Bases 기본값 설정 열 추가
+- [추가] StatDef별 기본값 사용 여부와 수치를 별도 저장하고 복제 의류의 ThingDef.statBases에 적용
+- [수정] Stat Bases, Factor, Offset을 독립된 3개 스탯 열로 분리하고 각 열에 별도 모드 필터·스크롤·입력 포커스 제공
+
 v1.6.16
 - [수정] 복제 RecipeMakerProperties의 defaultIngredientFilter도 독립 복사해 새 RecipeDef의 참조 해결 과정에서 원본 필터가 공유되지 않도록 처리
 
