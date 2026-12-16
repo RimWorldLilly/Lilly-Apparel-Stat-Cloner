@@ -35,6 +35,9 @@ namespace Lilly.ApparelStatCloner.UI
         private readonly List<string> filterTradeTags;
         private readonly Dictionary<string, string> modLabels = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> modPackageIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> categoryLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> bodyPartLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> layerLabels = new Dictionary<string, string>(StringComparer.Ordinal);
 
         private readonly HashSet<string> selectedMods = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> selectedApparelTags = new HashSet<string>(StringComparer.Ordinal);
@@ -42,6 +45,25 @@ namespace Lilly.ApparelStatCloner.UI
         private readonly HashSet<string> selectedCategories = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> selectedBodyPartGroups = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> selectedLayers = new HashSet<string>(StringComparer.Ordinal);
+
+        // These indexes are built once. Rendering filter rows must not rescan every apparel Def.
+        private readonly Dictionary<string, int> modTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> categoryTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> apparelTagTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> tradeTagTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> bodyPartTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> layerTotalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> modSelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> categorySelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> apparelTagSelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> tradeTagSelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> bodyPartSelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> layerSelectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> selectedDefNames = new HashSet<string>(StringComparer.Ordinal);
+        private List<ThingDef> filteredApparelCache = new List<ThingDef>();
+        private bool filteredApparelDirty = true;
+        private int filteredSelectedCount;
+        private float filterViewportHeight;
 
         private Vector2 filterScroll;
         private Vector2 apparelScroll;
@@ -99,14 +121,20 @@ namespace Lilly.ApparelStatCloner.UI
             allCategories = ExpandCategoryHierarchy(allApparel.SelectMany(x => x.thingCategories ?? new List<ThingCategoryDef>()))
                 .Where(x => x != null).GroupBy(x => x.defName).Select(x => x.First())
                 .OrderBy(x => GetCategoryPath(x), StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (ThingCategoryDef category in allCategories)
+                categoryLabels[category.defName] = GetCategoryPath(category) ?? category.defName;
 
             filterBodyPartGroups = allApparel.SelectMany(x => x.apparel.bodyPartGroups ?? new List<BodyPartGroupDef>())
                 .Where(x => x != null).GroupBy(x => x.defName).Select(x => x.First())
                 .OrderBy(x => x.label ?? x.defName, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (BodyPartGroupDef group in filterBodyPartGroups)
+                bodyPartLabels[group.defName] = group.label ?? group.defName;
 
             allLayers = allApparel.SelectMany(x => x.apparel.layers ?? new List<ApparelLayerDef>())
                 .Where(x => x != null).GroupBy(x => x.defName).Select(x => x.First())
                 .OrderBy(x => x.label ?? x.defName, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (ApparelLayerDef layer in allLayers)
+                layerLabels[layer.defName] = layer.label ?? layer.defName;
 
             allApparelTags = allApparel.SelectMany(x => x.apparel.tags ?? new List<string>())
                 .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal)
@@ -115,6 +143,9 @@ namespace Lilly.ApparelStatCloner.UI
             filterTradeTags = allApparel.SelectMany(x => x.tradeTags ?? new List<string>())
                 .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+
+            BuildTotalFilterCounts();
+            RebuildSelectedFilterCounts();
 
             forcePause = true;
             absorbInputAroundWindow = true;
@@ -159,6 +190,7 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(7f);
             Rect scrollRect = new Rect(inner.x, inner.y, inner.width, inner.height);
+            filterViewportHeight = inner.height;
             float contentHeight = 330f + settings.FilterPresets.Count * 27f;
             contentHeight += showMods ? modFilters.Count * 24f : 0f;
             contentHeight += showCategories ? allCategories.Count * 24f : 0f;
@@ -182,7 +214,11 @@ namespace Lilly.ApparelStatCloner.UI
                 ResetFilters();
             bool nextSelectedOnly = selectedOnly;
             Widgets.CheckboxLabeled(new Rect(halfWidth + 4f, y, halfWidth, 25f), "선택만", ref nextSelectedOnly);
-            selectedOnly = nextSelectedOnly;
+            if (selectedOnly != nextSelectedOnly)
+            {
+                selectedOnly = nextSelectedOnly;
+                filteredApparelDirty = true;
+            }
             y += 28f;
 
             filterPresetName = Widgets.TextField(new Rect(0f, y, viewRect.width - 52f, 25f), filterPresetName);
@@ -226,29 +262,45 @@ namespace Lilly.ApparelStatCloner.UI
             float width, ref float y, Func<string, string> displayName, Func<string, int> totalCount,
             Func<string, int> selectedCount, Func<string, string> tooltip)
         {
-            List<string> all = source.Distinct(StringComparer.Ordinal).ToList();
-            List<string> visible = all.Where(key =>
-            {
-                string text = key + " " + displayName(key) + " " + tooltip(key);
-                return string.IsNullOrWhiteSpace(filterSearchText)
-                    || text.IndexOf(filterSearchText.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
-            }).ToList();
+            // All source collections are already unique; avoid Distinct/ToList allocations every GUI frame.
+            IEnumerable<string> all = source;
+            int itemCount = source is ICollection<string> collection ? collection.Count : source.Count();
 
             if (Widgets.ButtonText(new Rect(0f, y, width, 25f),
-                (expanded ? "▼ " : "▶ ") + title + " (" + all.Count + ")"))
+                (expanded ? "▼ " : "▶ ") + title + " (" + itemCount + ")"))
                 expanded = !expanded;
             y += 27f;
             if (!expanded) return;
 
-            foreach (string key in visible)
+            string query = filterSearchText?.Trim() ?? string.Empty;
+            float viewportTop = filterScroll.y;
+            float viewportBottom = viewportTop + filterViewportHeight;
+
+            foreach (string key in all)
             {
-                bool isOn = selected.Contains(key);
-                string label = displayName(key) + " (" + selectedCount(key) + "/" + totalCount(key) + ")";
+                string name = displayName(key);
+                if (!string.IsNullOrEmpty(query))
+                {
+                    bool matches = key.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!matches) continue;
+                }
+
                 Rect row = new Rect(0f, y, width, 23f);
-                Widgets.CheckboxLabeled(row, label, ref isOn);
-                if (isOn) selected.Add(key);
-                else selected.Remove(key);
-                TooltipHandler.TipRegion(row, tooltip(key) + "\n현재 선택된 의류: " + selectedCount(key) + " / 전체: " + totalCount(key));
+                if (row.yMax >= viewportTop && row.y <= viewportBottom)
+                {
+                    bool isOn = selected.Contains(key);
+                    string label = name + " (" + selectedCount(key) + "/" + totalCount(key) + ")";
+                    Widgets.CheckboxLabeled(row, label, ref isOn);
+                    if (isOn != selected.Contains(key))
+                    {
+                        if (isOn) selected.Add(key);
+                        else selected.Remove(key);
+                        filteredApparelDirty = true;
+                    }
+                    TooltipHandler.TipRegion(row,
+                        tooltip(key) + "\\n현재 선택된 의류: " + selectedCount(key) + " / 전체: " + totalCount(key));
+                }
                 y += 24f;
             }
         }
@@ -263,13 +315,18 @@ namespace Lilly.ApparelStatCloner.UI
             y += 27f;
 
             Rect searchRect = new Rect(inner.x, y, inner.width, 27f);
-            searchText = Widgets.TextField(searchRect, searchText);
+            string nextSearchText = Widgets.TextField(searchRect, searchText);
+            if (!string.Equals(searchText, nextSearchText, StringComparison.Ordinal))
+            {
+                searchText = nextSearchText;
+                filteredApparelDirty = true;
+            }
             TooltipHandler.TipRegion(searchRect, "의류 표시 이름, DefName, 출처 모드 이름 또는 PackageId로 검색합니다.");
             y += 31f;
 
             List<ThingDef> filtered = GetFilteredApparel();
-            int selectedTotal = settings.SelectedThingDefNames.Count;
-            int selectedInResults = filtered.Count(def => settings.SelectedThingDefNames.Contains(def.defName));
+            int selectedTotal = selectedDefNames.Count;
+            int selectedInResults = filteredSelectedCount;
             Widgets.Label(new Rect(inner.x, y, inner.width, 22f),
                 "전체 선택 " + selectedTotal + "개  |  검색 결과 " + filtered.Count + "개  |  결과 중 선택 " + selectedInResults + "개");
             y += 24f;
@@ -279,16 +336,23 @@ namespace Lilly.ApparelStatCloner.UI
             if (Widgets.ButtonText(new Rect(inner.x, y, buttonWidth, 26f), "결과 전체 선택"))
             {
                 foreach (ThingDef def in filtered) AddSelected(def.defName);
+                RebuildSelectedFilterCounts();
+                filteredApparelDirty = true;
                 mod.WriteSettings();
             }
             if (Widgets.ButtonText(new Rect(inner.x + buttonWidth + buttonGap, y, buttonWidth, 26f), "결과 선택 해제"))
             {
-                foreach (ThingDef def in filtered) settings.SelectedThingDefNames.Remove(def.defName);
+                var resultNames = new HashSet<string>(filtered.Select(def => def.defName), StringComparer.Ordinal);
+                settings.SelectedThingDefNames.RemoveAll(resultNames.Contains);
+                RebuildSelectedFilterCounts();
+                filteredApparelDirty = true;
                 mod.WriteSettings();
             }
             if (Widgets.ButtonText(new Rect(inner.x + (buttonWidth + buttonGap) * 2f, y, buttonWidth, 26f), "전체 선택 해제"))
             {
                 settings.SelectedThingDefNames.Clear();
+                RebuildSelectedFilterCounts();
+                filteredApparelDirty = true;
                 mod.WriteSettings();
             }
             y += 30f;
@@ -306,7 +370,7 @@ namespace Lilly.ApparelStatCloner.UI
                 int col = i % columns;
                 int row = i / columns;
                 Rect tile = new Rect(col * (TileSize + TileGap), row * (TileSize + TileGap), TileSize, TileSize);
-                bool selected = settings.SelectedThingDefNames.Contains(def.defName);
+                bool selected = selectedDefNames.Contains(def.defName);
 
                 if (selected)
                     Widgets.DrawBoxSolid(tile, new Color(0.18f, 0.42f, 0.62f, 0.42f));
@@ -323,6 +387,8 @@ namespace Lilly.ApparelStatCloner.UI
                 {
                     if (selected) settings.SelectedThingDefNames.Remove(def.defName);
                     else AddSelected(def.defName);
+                    RebuildSelectedFilterCounts();
+                    filteredApparelDirty = true;
                 }
 
                 string sourceLabel = def.modContentPack?.Name ?? "알 수 없는 출처";
@@ -336,7 +402,8 @@ namespace Lilly.ApparelStatCloner.UI
 
         private List<ThingDef> GetFilteredApparel()
         {
-            var selectedNames = new HashSet<string>(settings.SelectedThingDefNames, StringComparer.Ordinal);
+            if (!filteredApparelDirty) return filteredApparelCache;
+
             IEnumerable<ThingDef> defs = allApparel;
 
             if (selectedMods.Count > 0)
@@ -352,7 +419,7 @@ namespace Lilly.ApparelStatCloner.UI
             if (selectedLayers.Count > 0)
                 defs = defs.Where(x => x.apparel.layers != null && x.apparel.layers.Any(layer => layer != null && selectedLayers.Contains(layer.defName)));
             if (selectedOnly)
-                defs = defs.Where(x => selectedNames.Contains(x.defName));
+                defs = defs.Where(x => selectedDefNames.Contains(x.defName));
 
             if (!string.IsNullOrWhiteSpace(searchText))
             {
@@ -368,7 +435,10 @@ namespace Lilly.ApparelStatCloner.UI
                 });
             }
 
-            return defs.ToList();
+            filteredApparelCache = defs.ToList();
+            filteredSelectedCount = filteredApparelCache.Count(def => selectedDefNames.Contains(def.defName));
+            filteredApparelDirty = false;
+            return filteredApparelCache;
         }
 
         private void DrawSettingsPane(Rect rect)
@@ -516,6 +586,7 @@ namespace Lilly.ApparelStatCloner.UI
             searchText = string.Empty;
             apparelScroll = Vector2.zero;
             filterScroll = Vector2.zero;
+            filteredApparelDirty = true;
         }
 
         private void SaveFilterPreset()
@@ -554,6 +625,7 @@ namespace Lilly.ApparelStatCloner.UI
             selectedOnly = preset.SelectedOnly;
             filterSearchText = string.Empty;
             apparelScroll = Vector2.zero;
+            filteredApparelDirty = true;
         }
 
         private static void ReplaceSet(HashSet<string> target, IEnumerable<string> source)
@@ -583,20 +655,12 @@ namespace Lilly.ApparelStatCloner.UI
                 + (modPackageIds.TryGetValue(key, out string packageId) && !string.IsNullOrEmpty(packageId) ? packageId : key);
         }
 
-        private int GetModTotalCount(string key)
-        {
-            return allApparel.Count(x => GetModKey(x) == key);
-        }
-
-        private int GetModSelectedCount(string key)
-        {
-            return allApparel.Count(x => GetModKey(x) == key && settings.SelectedThingDefNames.Contains(x.defName));
-        }
+        private int GetModTotalCount(string key) => GetCount(modTotalCounts, key);
+        private int GetModSelectedCount(string key) => GetCount(modSelectedCounts, key);
 
         private string GetCategoryLabel(string key)
         {
-            ThingCategoryDef def = allCategories.FirstOrDefault(x => x.defName == key);
-            return GetCategoryPath(def) ?? key;
+            return categoryLabels.TryGetValue(key, out string label) ? label : key;
         }
 
         private static string GetCategoryPath(ThingCategoryDef category)
@@ -648,42 +712,16 @@ namespace Lilly.ApparelStatCloner.UI
             return "ThingCategoryDef: " + key + "\n표시 이름: " + GetCategoryLabel(key);
         }
 
-        private int GetCategoryTotalCount(string key)
-        {
-            return allApparel.Count(x => ApparelHasCategory(x, key));
-        }
-
-        private int GetCategorySelectedCount(string key)
-        {
-            return allApparel.Count(x => settings.SelectedThingDefNames.Contains(x.defName) && ApparelHasCategory(x, key));
-        }
-
-        private int GetApparelTagTotalCount(string key)
-        {
-            return allApparel.Count(x => x.apparel.tags != null && x.apparel.tags.Contains(key));
-        }
-
-        private int GetApparelTagSelectedCount(string key)
-        {
-            return allApparel.Count(x => settings.SelectedThingDefNames.Contains(x.defName)
-                && x.apparel.tags != null && x.apparel.tags.Contains(key));
-        }
-
-        private int GetTradeTagTotalCount(string key)
-        {
-            return allApparel.Count(x => x.tradeTags != null && x.tradeTags.Contains(key));
-        }
-
-        private int GetTradeTagSelectedCount(string key)
-        {
-            return allApparel.Count(x => settings.SelectedThingDefNames.Contains(x.defName)
-                && x.tradeTags != null && x.tradeTags.Contains(key));
-        }
+        private int GetCategoryTotalCount(string key) => GetCount(categoryTotalCounts, key);
+        private int GetCategorySelectedCount(string key) => GetCount(categorySelectedCounts, key);
+        private int GetApparelTagTotalCount(string key) => GetCount(apparelTagTotalCounts, key);
+        private int GetApparelTagSelectedCount(string key) => GetCount(apparelTagSelectedCounts, key);
+        private int GetTradeTagTotalCount(string key) => GetCount(tradeTagTotalCounts, key);
+        private int GetTradeTagSelectedCount(string key) => GetCount(tradeTagSelectedCounts, key);
 
         private string GetBodyPartLabel(string key)
         {
-            BodyPartGroupDef def = filterBodyPartGroups.FirstOrDefault(x => x.defName == key);
-            return def?.label ?? key;
+            return bodyPartLabels.TryGetValue(key, out string label) ? label : key;
         }
 
         private string GetBodyPartTooltip(string key)
@@ -691,21 +729,12 @@ namespace Lilly.ApparelStatCloner.UI
             return "BodyPartGroupDef: " + key + "\n표시 이름: " + GetBodyPartLabel(key);
         }
 
-        private int GetBodyPartTotalCount(string key)
-        {
-            return allApparel.Count(x => x.apparel.bodyPartGroups != null && x.apparel.bodyPartGroups.Any(g => g != null && g.defName == key));
-        }
-
-        private int GetBodyPartSelectedCount(string key)
-        {
-            return allApparel.Count(x => settings.SelectedThingDefNames.Contains(x.defName)
-                && x.apparel.bodyPartGroups != null && x.apparel.bodyPartGroups.Any(g => g != null && g.defName == key));
-        }
+        private int GetBodyPartTotalCount(string key) => GetCount(bodyPartTotalCounts, key);
+        private int GetBodyPartSelectedCount(string key) => GetCount(bodyPartSelectedCounts, key);
 
         private string GetLayerLabel(string key)
         {
-            ApparelLayerDef def = allLayers.FirstOrDefault(x => x.defName == key);
-            return def?.label ?? key;
+            return layerLabels.TryGetValue(key, out string label) ? label : key;
         }
 
         private string GetLayerTooltip(string key)
@@ -713,20 +742,100 @@ namespace Lilly.ApparelStatCloner.UI
             return "ApparelLayerDef: " + key + "\n표시 이름: " + GetLayerLabel(key);
         }
 
-        private int GetLayerTotalCount(string key)
+        private int GetLayerTotalCount(string key) => GetCount(layerTotalCounts, key);
+        private int GetLayerSelectedCount(string key) => GetCount(layerSelectedCounts, key);
+
+        private void BuildTotalFilterCounts()
         {
-            return allApparel.Count(x => x.apparel.layers != null && x.apparel.layers.Any(l => l != null && l.defName == key));
+            foreach (ThingDef apparel in allApparel)
+            {
+                Increment(modTotalCounts, GetModKey(apparel));
+                AddCategoryAncestorCounts(categoryTotalCounts, apparel);
+                AddStringCounts(apparelTagTotalCounts, apparel.apparel.tags);
+                AddStringCounts(tradeTagTotalCounts, apparel.tradeTags);
+                AddBodyPartCounts(bodyPartTotalCounts, apparel.apparel.bodyPartGroups);
+                AddLayerCounts(layerTotalCounts, apparel.apparel.layers);
+            }
         }
 
-        private int GetLayerSelectedCount(string key)
+        private void RebuildSelectedFilterCounts()
         {
-            return allApparel.Count(x => settings.SelectedThingDefNames.Contains(x.defName)
-                && x.apparel.layers != null && x.apparel.layers.Any(l => l != null && l.defName == key));
+            selectedDefNames.Clear();
+            foreach (string defName in settings.SelectedThingDefNames)
+                if (!string.IsNullOrWhiteSpace(defName)) selectedDefNames.Add(defName);
+
+            modSelectedCounts.Clear();
+            categorySelectedCounts.Clear();
+            apparelTagSelectedCounts.Clear();
+            tradeTagSelectedCounts.Clear();
+            bodyPartSelectedCounts.Clear();
+            layerSelectedCounts.Clear();
+
+            foreach (ThingDef apparel in allApparel)
+            {
+                if (!selectedDefNames.Contains(apparel.defName)) continue;
+                Increment(modSelectedCounts, GetModKey(apparel));
+                AddCategoryAncestorCounts(categorySelectedCounts, apparel);
+                AddStringCounts(apparelTagSelectedCounts, apparel.apparel.tags);
+                AddStringCounts(tradeTagSelectedCounts, apparel.tradeTags);
+                AddBodyPartCounts(bodyPartSelectedCounts, apparel.apparel.bodyPartGroups);
+                AddLayerCounts(layerSelectedCounts, apparel.apparel.layers);
+            }
+
+            filteredApparelDirty = true;
+        }
+
+        private static int GetCount(Dictionary<string, int> counts, string key)
+        {
+            return counts.TryGetValue(key, out int count) ? count : 0;
+        }
+
+        private static void Increment(Dictionary<string, int> counts, string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            counts[key] = GetCount(counts, key) + 1;
+        }
+
+        private static void AddStringCounts(Dictionary<string, int> counts, IEnumerable<string> values)
+        {
+            if (values == null) return;
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string value in values)
+                if (!string.IsNullOrWhiteSpace(value) && unique.Add(value))
+                    Increment(counts, value);
+        }
+
+        private static void AddCategoryAncestorCounts(Dictionary<string, int> counts, ThingDef apparel)
+        {
+            if (apparel.thingCategories == null) return;
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ThingCategoryDef category in apparel.thingCategories)
+            {
+                var visited = new HashSet<string>(StringComparer.Ordinal);
+                for (ThingCategoryDef current = category; current != null && visited.Add(current.defName); current = current.parent)
+                    if (unique.Add(current.defName)) Increment(counts, current.defName);
+            }
+        }
+
+        private static void AddBodyPartCounts(Dictionary<string, int> counts, IEnumerable<BodyPartGroupDef> groups)
+        {
+            if (groups == null) return;
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BodyPartGroupDef group in groups)
+                if (group != null && unique.Add(group.defName)) Increment(counts, group.defName);
+        }
+
+        private static void AddLayerCounts(Dictionary<string, int> counts, IEnumerable<ApparelLayerDef> layers)
+        {
+            if (layers == null) return;
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ApparelLayerDef layer in layers)
+                if (layer != null && unique.Add(layer.defName)) Increment(counts, layer.defName);
         }
 
         private void AddSelected(string defName)
         {
-            if (!settings.SelectedThingDefNames.Contains(defName))
+            if (selectedDefNames.Add(defName))
                 settings.SelectedThingDefNames.Add(defName);
         }
 
