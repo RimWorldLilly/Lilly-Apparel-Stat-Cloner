@@ -95,7 +95,7 @@
 - ShortHashGiver.GiveAllShortHashes()를 다시 호출하지 않는다.
 - RimWorld 1.7 ThingDef의 equippedStatOffsets를 Offset에 사용한다. Stat Factor는 ApparelStatFactorsExtension에 저장하고 Harmony postfix에서 적용한다.
 - Trade Tags의 자동 발견은 기존 ApparelTradeTagUtility 구현을 유지한다.
-- 복제 Def는 시작 시 등록한다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
+- 복제 Def는 `LongEventHandler.ExecuteWhenFinished` 시점에 등록한다. 일반 `DefGenerator.GenerateImpliedDefs_PreResolve` 단계가 이미 지나갔으므로, `ApparelDefGenerator.Generate`는 `RecipeDefGenerator.ImpliedRecipeDefs()`를 다시 열거해 생성 의류를 결과물로 하는 RecipeDef만 `DefGenerator.AddImpliedDef<RecipeDef>`로 추가 등록하고 즉시 `ResolveReferences()`를 호출한다. 이후 `ThingDef.allRecipesCached`를 반사로 초기화해 제작대의 `AllRecipes`가 갱신되게 한다. `recipeMaker == null`인 복제 의류에는 자동 제작 RecipeDef가 만들어지지 않는다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
 - UI 네임스페이스 안에서 게임의 정적 UI 타입을 참조할 때는 global::Verse.UI처럼 완전 수식 이름을 사용한다.
 - 필터는 UI에 보이는 항목만 바꾼다. 필터 조작으로 복제 대상 선택 목록을 변경하지 않는다.
 - 필터 카운트는 창 생성 시 전체 의류를 한 번 순회해 사전 색인한다. GUI 프레임마다 개별 필터 키마다 allApparel 전체를 LINQ Count로 순회하지 않는다.

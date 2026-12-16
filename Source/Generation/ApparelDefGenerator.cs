@@ -13,6 +13,7 @@ namespace Lilly.ApparelStatCloner.Generation
     {
         private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ApparelInterferenceCache = typeof(ApparelProperties).GetField("interferingBodyPartGroups", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo ThingDefAllRecipesCache = typeof(ThingDef).GetField("allRecipesCached", BindingFlags.Instance | BindingFlags.NonPublic);
 
         public static void Generate(ApparelClonerSettings settings, ModContentPack content)
         {
@@ -23,6 +24,7 @@ namespace Lilly.ApparelStatCloner.Generation
             string labelSuffix = settings.EffectiveLabelSuffix;
             var usedHashes = new HashSet<ushort>(DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             bool addedAny = false;
+            var generatedApparelDefs = new List<ThingDef>();
 
             foreach (string sourceName in settings.SelectedThingDefNames.ToList())
             {
@@ -66,6 +68,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
                     DefDatabase<ThingDef>.Add(clone);
                     clone.PostSetIndices();
+                    generatedApparelDefs.Add(clone);
                     addedAny = true;
                     Log.Message("[Lilly Apparel Stat Cloner] 의류 Def 생성: " + source.defName + " -> " + clone.defName);
                 }
@@ -77,9 +80,60 @@ namespace Lilly.ApparelStatCloner.Generation
 
             if (addedAny)
             {
+                GenerateRecipeDefsForApparel(generatedApparelDefs);
+                RefreshWorkTableRecipeCaches();
                 DefDatabase<ThingDef>.InitializeShortHashDictionary();
                 ApparelProperties.ResetStaticData();
                 PawnApparelGenerator.Reset();
+            }
+        }
+
+        private static void GenerateRecipeDefsForApparel(List<ThingDef> generatedApparelDefs)
+        {
+            var generatedSet = new HashSet<ThingDef>(generatedApparelDefs);
+            int addedRecipeCount = 0;
+
+            foreach (RecipeDef recipe in RecipeDefGenerator.ImpliedRecipeDefs())
+            {
+                if (recipe == null || recipe.products == null
+                    || !recipe.products.Any(product => product != null && generatedSet.Contains(product.thingDef)))
+                    continue;
+
+                if (DefDatabase<RecipeDef>.GetNamedSilentFail(recipe.defName) != null)
+                {
+                    Log.Warning("[Lilly Apparel Stat Cloner] 같은 이름의 레시피가 이미 존재하여 생성하지 않았습니다: "
+                        + recipe.defName);
+                    continue;
+                }
+
+                try
+                {
+                    // Late-created apparel Defs miss the normal pre-resolve implied-recipe pass.
+                    // Register only recipes that produce this mod's generated apparel.
+                    DefGenerator.AddImpliedDef<RecipeDef>(recipe);
+                    recipe.ResolveReferences();
+                    addedRecipeCount++;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Apparel Stat Cloner] 의류 제작 레시피 등록 실패: "
+                        + recipe.defName + "\n" + ex);
+                }
+            }
+
+            if (addedRecipeCount > 0)
+                Log.Message("[Lilly Apparel Stat Cloner] 복제 의류 제작 레시피 등록: " + addedRecipeCount);
+        }
+
+        private static void RefreshWorkTableRecipeCaches()
+        {
+            if (ThingDefAllRecipesCache == null)
+                return;
+
+            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading)
+            {
+                if (def != null && def.IsWorkTable)
+                    ThingDefAllRecipesCache.SetValue(def, null);
             }
         }
 
