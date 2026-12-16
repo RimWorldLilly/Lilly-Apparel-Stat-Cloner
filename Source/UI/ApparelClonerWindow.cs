@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Lilly.ApparelStatCloner.Generation;
 using Lilly.ApparelStatCloner.Settings;
@@ -49,7 +48,6 @@ namespace Lilly.ApparelStatCloner.UI
         private Vector2 settingsScroll;
         private string searchText = string.Empty;
         private string filterSearchText = string.Empty;
-        private string statSearchText = string.Empty;
         private string newApparelTag = string.Empty;
         private string newTradeTag = string.Empty;
         private string filterPresetName = string.Empty;
@@ -61,12 +59,9 @@ namespace Lilly.ApparelStatCloner.UI
         private bool showBodyParts;
         private bool showLayers;
         private bool showCost = true;
-        private bool showStatFactors = true;
-        private bool showStatOffsets = true;
         private bool showApparelTagSettings;
         private bool showTradeTagSettings;
         private bool showBodyPartSettings;
-        private readonly Dictionary<string, string> numericBuffers = new Dictionary<string, string>(StringComparer.Ordinal);
 
         public ApparelClonerWindow(LillyApparelStatClonerMod mod)
         {
@@ -380,33 +375,26 @@ namespace Lilly.ApparelStatCloner.UI
         {
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(7f);
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "공통 적용 설정");
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "의류 공통 설정");
+            Rect noteRect = new Rect(inner.x, inner.y + 25f, inner.width, 34f);
+            Widgets.Label(noteRect, "스탯 관리는 메인 모드 옵션의 '스탯 설정' 창에서 관리합니다.");
 
-            Rect searchRect = new Rect(inner.x, inner.y + 26f, inner.width, 24f);
-            statSearchText = Widgets.TextField(searchRect, statSearchText);
-            TooltipHandler.TipRegion(searchRect, "스탯 표시 이름 또는 StatDefName으로 검색합니다.");
+            int tradeTagCount = allTradeTags.Concat(settings.TradeTags).Distinct(StringComparer.Ordinal).Count();
+            float contentHeight = 0f;
+            contentHeight += 27f + (showCost ? 53f : 0f);
+            contentHeight += 27f + (showApparelTagSettings ? settings.ApparelTags.Count * 26f + 30f : 0f);
+            contentHeight += 27f + (showTradeTagSettings ? tradeTagCount * 24f + 30f : 0f);
+            contentHeight += 27f + (showBodyPartSettings ? allBodyPartGroups.Count * 24f : 0f);
 
-            float contentHeight = 100f;
-            if (showCost) contentHeight += 62f;
-            contentHeight += showStatFactors ? 30f + GetVisibleStatCount(settings.StatFactorSettings) * 26f : 27f;
-            contentHeight += showStatOffsets ? 30f + GetVisibleStatCount(settings.StatOffsetSettings) * 26f : 27f;
-            contentHeight += showApparelTagSettings ? 30f + settings.ApparelTags.Count * 28f + 36f : 27f;
-            contentHeight += showTradeTagSettings ? 30f + allTradeTags.Count * 25f + 36f : 27f;
-            contentHeight += showBodyPartSettings ? 30f + allBodyPartGroups.Count * 25f : 27f;
-
-            Rect scrollRect = new Rect(inner.x, inner.y + 54f, inner.width, inner.height - 54f);
+            Rect scrollRect = new Rect(inner.x, inner.y + 62f, inner.width, inner.height - 62f);
             Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, inner.width - 16f), Mathf.Max(scrollRect.height, contentHeight));
             Widgets.BeginScrollView(scrollRect, ref settingsScroll, viewRect);
 
             float y = 0f;
             DrawCostSettings(viewRect.width, ref y);
-            DrawStatList("Stat Factor", settings.StatFactorSettings, viewRect.width, ref y, true);
-            DrawStatList("Stat Offset", settings.StatOffsetSettings, viewRect.width, ref y, false);
             DrawApparelTags(viewRect.width, ref y);
             DrawTradeTags(viewRect.width, ref y);
             DrawBodyPartGroups(viewRect.width, ref y);
-            Widgets.Label(new Rect(0f, y + 8f, viewRect.width, 50f),
-                "설정은 게임 전역으로 저장됩니다.\n복제 Def는 다음 게임 시작 시 반영됩니다.");
             Widgets.EndScrollView();
         }
 
@@ -421,64 +409,6 @@ namespace Lilly.ApparelStatCloner.UI
             if (Widgets.RadioButtonLabeled(new Rect(0f, y, width, 24f), "원본 비용 상속", !settings.UseFixedClothCost))
                 settings.UseFixedClothCost = false;
             y += 28f;
-        }
-
-        private void DrawStatList(string title, List<StatValueSetting> entries, float width, ref float y, bool factor)
-        {
-            bool expanded = factor ? showStatFactors : showStatOffsets;
-            expanded = DrawSectionHeader(title, expanded, width, ref y);
-            if (factor) showStatFactors = expanded;
-            else showStatOffsets = expanded;
-            if (!expanded) return;
-
-            foreach (StatValueSetting entry in entries)
-            {
-                if (entry == null) continue;
-                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-                string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
-                string display = translatedName + " [" + entry.StatDefName + "]";
-                string description = stat?.description ?? "이 StatDef에는 별도 설명이 없습니다.";
-                if (!string.IsNullOrWhiteSpace(statSearchText)
-                    && display.IndexOf(statSearchText.Trim(), StringComparison.OrdinalIgnoreCase) < 0
-                    && description.IndexOf(statSearchText.Trim(), StringComparison.OrdinalIgnoreCase) < 0)
-                    continue;
-
-                string key = (factor ? "factor:" : "offset:") + entry.StatDefName;
-                if (!numericBuffers.TryGetValue(key, out string buffer))
-                    buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
-
-                float valueWidth = Mathf.Min(62f, Mathf.Max(48f, width * 0.32f));
-                Rect row = new Rect(0f, y, width, 24f);
-                Rect checkRect = new Rect(row.x, row.y, Mathf.Max(45f, width - valueWidth - 5f), row.height);
-                Widgets.CheckboxLabeled(checkRect, display, ref entry.Enabled);
-                Rect valueRect = new Rect(row.xMax - valueWidth, row.y, valueWidth, 23f);
-                string changed = Widgets.TextField(valueRect, buffer);
-                numericBuffers[key] = changed;
-                if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
-                    && !float.IsNaN(value) && !float.IsInfinity(value))
-                    entry.Value = value;
-
-                string tooltip = "표시 이름: " + translatedName
-                    + "\nStatDefName: " + entry.StatDefName
-                    + "\n적용 방식: " + (factor ? "Stat Factor (배율)" : "Stat Offset (가산)")
-                    + "\n\n" + description;
-                TooltipHandler.TipRegion(row, tooltip);
-                y += 25f;
-            }
-            y += 5f;
-        }
-
-        private int GetVisibleStatCount(List<StatValueSetting> entries)
-        {
-            return entries.Count(entry =>
-            {
-                if (entry == null) return false;
-                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-                string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
-                string text = translatedName + " [" + entry.StatDefName + "] " + (stat?.description ?? string.Empty);
-                return string.IsNullOrWhiteSpace(statSearchText)
-                    || text.IndexOf(statSearchText.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
-            });
         }
 
         private void DrawApparelTags(float width, ref float y)

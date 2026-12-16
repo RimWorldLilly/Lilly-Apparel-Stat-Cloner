@@ -40,9 +40,14 @@ namespace Lilly.ApparelStatCloner
             Rect area = inRect.ContractedBy(4f);
             float y = area.y;
 
-            Rect buttonRect = new Rect(area.x, y, area.width, 30f);
-            if (Widgets.ButtonText(buttonRect, "의류 설정 열기"))
+            float buttonGap = 8f;
+            float buttonWidth = (area.width - buttonGap) / 2f;
+            Rect apparelButtonRect = new Rect(area.x, y, buttonWidth, 30f);
+            Rect statButtonRect = new Rect(apparelButtonRect.xMax + buttonGap, y, buttonWidth, 30f);
+            if (Widgets.ButtonText(apparelButtonRect, "의류 설정 열기"))
                 Find.WindowStack.Add(new ApparelClonerWindow(this));
+            if (Widgets.ButtonText(statButtonRect, "스탯 설정"))
+                Find.WindowStack.Add(new StatSettingsWindow(this));
             y += 36f;
 
             Widgets.Label(new Rect(area.x, y, area.width, 58f),

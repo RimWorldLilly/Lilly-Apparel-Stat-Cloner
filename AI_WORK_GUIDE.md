@@ -16,7 +16,7 @@
 
 ### 모드 옵션창
 
-- 의류 설정 열기 버튼은 모드 옵션 화면 최상단에 한 줄로 배치한다.
+- 의류 설정 열기와 스탯 설정 버튼을 같은 줄에 나란히 배치한다.
 - 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
 - Label 뒤에 붙일 문자열 입력을 제공한다. 기본값은 공백-하이픈-공백 Lilly Copy다.
@@ -24,8 +24,9 @@
 
 ### 전체 화면 의류 설정창
 
-- 좌측 필터, 중앙 의류 타일, 우측 공통 설정의 3단 구성이다.
+- 좌측 필터, 중앙 의류 타일, 우측 의류 속성 설정의 3단 구성이다.
 - 기본 너비 비율은 필터 약 1/6, 의류 목록 약 4/6, 설정 약 1/6이다. 작은 해상도에서는 사이드 패널 최소 너비를 우선한다.
+- 우측 패널에는 비용, Apparel Tags, Trade Tags, Covered Body Parts만 둔다. Stat Factor/Offset 목록은 별도 스탯 관리 창으로 이동한다.
 - 중앙은 64×64 타일을 사용하며 타일 전체가 선택 영역이다.
 - 중앙 검색은 표시 이름, DefName, 출처 모드 이름, PackageId를 검색한다.
 - 전체 선택 수, 현재 필터 결과 수, 현재 결과 중 선택 수를 별도로 표시한다.
@@ -46,12 +47,16 @@
 - 필터 초기화와 필터 프리셋 저장/적용/삭제를 제공한다.
 - 필터 프리셋은 ModSettings에 저장한다.
 
-### 우측 공통 설정
+### 별도 스탯 관리 창
 
-- Stat Factor와 Stat Offset 이름은 표시 이름 [StatDefName] 형태로 표시한다.
+- 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
+- 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
+- Stat Factor와 Stat Offset을 좌우 독립 스크롤 목록으로 제공한다.
+- 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
-- 스탯 검색은 표시 이름, DefName, 설명을 대상으로 한다.
-- 비용, Stat Factor, Stat Offset, Apparel Tags, Trade Tags, Covered Body Parts 설정은 접기/펼치기 가능하게 유지한다.
+- 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
+- 활성화된 Factor/Offset 항목 수를 표시한다.
+- Stat Factor/Offset은 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
 - Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
 
 ## 주요 파일
@@ -67,7 +72,8 @@
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |
 | Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
-| Source/UI/ApparelClonerWindow.cs | 3단 전체 화면 UI, 필터, 선택, 스탯 편집 |
+| Source/UI/ApparelClonerWindow.cs | 3단 전체 화면 UI, 필터, 선택, 의류 속성 편집 |
+| Source/UI/StatSettingsWindow.cs | 전체 화면 Stat Factor/Offset 관리, 검색, 값 편집 및 툴팁 |
 
 ## 구현상 중요한 점
 
