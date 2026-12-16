@@ -33,6 +33,14 @@ namespace Lilly.ApparelStatCloner.UI
         private bool showApparelTagSettings;
         private bool showTradeTagSettings;
         private bool showBodyPartSettings;
+        private const string AllStatModsFilter = "__ALL_STAT_MODS__";
+        private readonly List<StatModFilter> statModFilters = new List<StatModFilter>();
+        private readonly Dictionary<string, string> statModByDefName =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> statModLabels =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private string factorModFilter = AllStatModsFilter;
+        private string offsetModFilter = AllStatModsFilter;
         private readonly Dictionary<string, string> numericBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -52,6 +60,7 @@ namespace Lilly.ApparelStatCloner.UI
             allBodyPartGroups = DefDatabase<BodyPartGroupDef>.AllDefsListForReading
                 .OrderBy(group => group.label ?? group.defName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            BuildStatModFilters();
 
             forcePause = true;
             absorbInputAroundWindow = true;
@@ -235,12 +244,23 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(7f);
 
-            int enabledCount = entries.Count(x => x != null && x.Enabled);
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f),
-                title + "  (" + enabledCount + " / " + entries.Count + ")");
+            string selectedMod = factor ? factorModFilter : offsetModFilter;
+            List<StatValueSetting> visible = entries
+                .Where(entry => IsVisible(entry, selectedMod))
+                .ToList();
+            int enabledVisible = visible.Count(entry => entry.Enabled);
+
+            float filterButtonWidth = Mathf.Min(190f, inner.width * 0.52f);
+            Rect titleRect = new Rect(inner.x, inner.y, inner.width - filterButtonWidth - 5f, 24f);
+            Rect filterRect = new Rect(titleRect.xMax + 5f, inner.y, filterButtonWidth, 24f);
+            Widgets.Label(titleRect, title + "  (" + enabledVisible + " / " + visible.Count + ")");
+            string filterLabel = GetStatModFilterLabel(selectedMod) + " ▼";
+            if (Widgets.ButtonText(filterRect, filterLabel))
+                ShowStatModFilterMenu(factor);
+            TooltipHandler.TipRegion(filterRect, "StatDef를 정의한 모드별로 목록을 필터링합니다. 현재: "
+                + GetStatModFilterLabel(selectedMod));
 
             Rect scrollRect = new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f);
-            List<StatValueSetting> visible = entries.Where(IsVisible).ToList();
             float viewWidth = Mathf.Max(0f, inner.width - 16f);
             float contentHeight = Mathf.Max(scrollRect.height, visible.Count * RowHeight + 4f);
             Rect viewRect = new Rect(0f, 0f, viewWidth, contentHeight);
@@ -289,9 +309,95 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.EndScrollView();
         }
 
-        private bool IsVisible(StatValueSetting entry)
+        private void BuildStatModFilters()
+        {
+            var modNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (StatDef stat in DefDatabase<StatDef>.AllDefsListForReading)
+            {
+                if (stat == null) continue;
+
+                ModContentPack sourceMod = stat.modContentPack;
+                string packageId = sourceMod?.PackageId;
+                if (string.IsNullOrWhiteSpace(packageId))
+                    packageId = sourceMod?.Name ?? "Ludeon.Core";
+
+                string displayName = sourceMod?.Name;
+                if (string.IsNullOrWhiteSpace(displayName))
+                    displayName = "Core";
+
+                statModByDefName[stat.defName] = packageId;
+                if (!modNames.ContainsKey(packageId))
+                    modNames.Add(packageId, displayName);
+            }
+
+            var duplicateLabels = modNames.Values
+                .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (KeyValuePair<string, string> pair in modNames
+                .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                string label = duplicateLabels[pair.Value] > 1
+                    ? pair.Value + " [" + pair.Key + "]"
+                    : pair.Value;
+                statModFilters.Add(new StatModFilter(pair.Key, label));
+                statModLabels[pair.Key] = label;
+            }
+        }
+
+        private void ShowStatModFilterMenu(bool factor)
+        {
+            var options = new List<FloatMenuOption>
+            {
+                new FloatMenuOption("전체 항목", () => SetStatModFilter(factor, AllStatModsFilter))
+            };
+
+            foreach (StatModFilter filter in statModFilters)
+            {
+                string packageId = filter.PackageId;
+                string label = filter.Label;
+                options.Add(new FloatMenuOption(label, () => SetStatModFilter(factor, packageId)));
+            }
+
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void SetStatModFilter(bool factor, string packageId)
+        {
+            if (factor)
+            {
+                factorModFilter = packageId;
+                factorScroll = Vector2.zero;
+            }
+            else
+            {
+                offsetModFilter = packageId;
+                offsetScroll = Vector2.zero;
+            }
+        }
+
+        private string GetStatModFilterLabel(string packageId)
+        {
+            if (string.Equals(packageId, AllStatModsFilter, StringComparison.Ordinal))
+                return "전체 항목";
+
+            return statModLabels.TryGetValue(packageId, out string label)
+                ? label
+                : packageId;
+        }
+
+        private bool IsVisible(StatValueSetting entry, string selectedMod)
         {
             if (entry == null) return false;
+
+            if (!string.Equals(selectedMod, AllStatModsFilter, StringComparison.Ordinal))
+            {
+                if (!statModByDefName.TryGetValue(entry.StatDefName, out string sourceMod)
+                    || !string.Equals(sourceMod, selectedMod, StringComparison.Ordinal))
+                    return false;
+            }
+
             if (string.IsNullOrWhiteSpace(searchText)) return true;
 
             StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
@@ -301,6 +407,23 @@ namespace Lilly.ApparelStatCloner.UI
             return translatedName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || entry.StatDefName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private sealed class StatModFilter
+        {
+            public readonly string PackageId;
+            public readonly string Label;
+
+            public StatModFilter(string packageId, string label)
+            {
+                PackageId = packageId;
+                Label = label;
+            }
+        }
+
+        private bool IsVisible(StatValueSetting entry)
+        {
+            return IsVisible(entry, AllStatModsFilter);
         }
     }
 }

@@ -49,6 +49,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다.
 - 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
 - 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽에 적용됩니다.
+- Factor와 Offset 목록 각각의 상단 드롭다운에서 `전체 항목` 또는 StatDef를 정의한 모드를 선택할 수 있습니다. 두 목록의 모드 선택은 독립적이며 기존 이름/DefName/설명 검색과 함께 적용됩니다.
 - Factor/Offset 설정은 전역으로 저장되어 복제되는 모든 선택 의류에 공통 적용됩니다.
 
 ## 저장 및 생성 시점
