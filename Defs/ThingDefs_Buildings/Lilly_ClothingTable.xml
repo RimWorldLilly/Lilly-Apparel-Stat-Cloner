@@ -15,21 +15,21 @@
       </shadowData>
     </graphicData>
     <statBases>
-      <WorkToBuild>1200</WorkToBuild>
-      <MaxHitPoints>180</MaxHitPoints>
+      <WorkToBuild>1</WorkToBuild>
+      <MaxHitPoints>1000000</MaxHitPoints>
       <Flammability>1.0</Flammability>
       <Beauty>1</Beauty>
-      <Mass>8</Mass>
+      <Mass>1</Mass>
       <WorkTableWorkSpeedFactor>1.0</WorkTableWorkSpeedFactor>
     </statBases>
     <size>(1,1)</size>
     <costList>
-      <WoodLog>35</WoodLog>
-      <Steel>5</Steel>
+      <WoodLog>1</WoodLog>
+      <!-- <Steel>5</Steel> -->
     </costList>
     <designationCategory>Production</designationCategory>
     <passability>PassThroughOnly</passability>
-    <pathCost>50</pathCost>
+    <pathCost>0</pathCost>
     <hasInteractionCell>true</hasInteractionCell>
     <interactionCellOffset>(0,0,-1)</interactionCellOffset>
     <surfaceType>Item</surfaceType>
