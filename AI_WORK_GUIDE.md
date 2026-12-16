@@ -55,6 +55,7 @@
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
 - 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
+- 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
 - 활성화된 Factor/Offset 항목 수를 표시한다.
 - Stat Factor/Offset, UseFixedClothCost, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
 - Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.

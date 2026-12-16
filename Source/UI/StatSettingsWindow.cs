@@ -73,6 +73,7 @@ namespace Lilly.ApparelStatCloner.UI
 
             Widgets.Label(new Rect(content.x, content.y, content.width, 26f), "스탯 및 의류 공통 설정");
             Rect searchRect = new Rect(content.x, content.y + 28f, content.width, 27f);
+            GUI.SetNextControlName("LillyApparelStatCloner_StatSearch");
             searchText = Widgets.TextField(searchRect, searchText);
             TooltipHandler.TipRegion(searchRect, "번역된 스탯 이름, StatDefName 또는 설명으로 검색합니다.");
 
@@ -266,6 +267,12 @@ namespace Lilly.ApparelStatCloner.UI
                     buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
 
                 Rect valueRect = new Rect(rowRect.xMax - valueWidth, rowRect.y, valueWidth, 23f);
+                // Factor/Offset live in separate scroll views with matching local row coordinates.
+                // Give every numeric field a stable, unique IMGUI name so keyboard focus cannot
+                // be confused between the two panes or neighboring StatDef rows.
+                string controlName = "LillyApparelStatCloner_"
+                    + (factor ? "Factor_" : "Offset_") + entry.StatDefName;
+                GUI.SetNextControlName(controlName);
                 string changed = Widgets.TextField(valueRect, buffer);
                 numericBuffers[key] = changed;
                 if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
