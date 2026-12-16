@@ -45,9 +45,9 @@ namespace Lilly.ApparelStatCloner
                 Find.WindowStack.Add(new ApparelClonerWindow(this));
             y += 36f;
 
-            Widgets.Label(new Rect(area.x, y, area.width, 42f),
-                "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다. 원본 의류는 변경하지 않으며, 변경한 이름과 복제 설정은 게임 재시작 후 반영됩니다. 의류가 아닌 ThingDef는 처리하지 않습니다.");
-            y += 46f;
+            Widgets.Label(new Rect(area.x, y, area.width, 58f),
+                "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다.\n원본 의류는 변경하지 않으며, 이름과 복제 설정은 게임 재시작 후 반영됩니다.\n의류가 아닌 ThingDef는 처리하지 않습니다.");
+            y += 62f;
 
             Widgets.Label(new Rect(area.x, y, 150f, 24f), "Def 이름 앞에 추가할 문자열");
             Rect defNameRect = new Rect(area.x + 154f, y, Mathf.Max(80f, area.width - 154f), 24f);

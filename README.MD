@@ -6,7 +6,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 
 모드 옵션 화면에서 다음 값을 설정합니다.
 
-- **Def 이름 앞에 추가할 문자열**: 기본값은 LillyApparelStatCloner_ 입니다. 생성 DefName 앞에 붙습니다. DefName에는 영문자, 숫자, 밑줄만 반영됩니다.
+- **Def 이름 앞에 추가할 문자열**: 기본값은 LillyApparelStatCloner_ 입니다. 생성 DefName 앞에 붙습니다. DefName에는 ASCII 영문자, 숫자, 밑줄만 반영됩니다.
 - **Label 뒤에 추가할 문자열**: 기본값은 공백-하이픈-공백 Lilly Copy 입니다. 원본 표시 이름 뒤에 그대로 붙습니다.
 - **의류 설정 열기**: 전체 화면 의류 복제 설정 창을 엽니다.
 
@@ -19,7 +19,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 ### 필터
 
 - 출처 모드: ThingDef의 ModContentPack 이름으로 표시하고 PackageId를 식별 키로 사용합니다.
-- 카테고리: 의류 ThingDef의 thingCategories.
+- 카테고리: 의류 ThingDef의 thingCategories. 상위 카테고리 경로도 표시하며 상위 카테고리 선택은 하위 항목에 적용됩니다.
 - Apparel Tags / Trade Tags: 원본 의류 Def에 등록된 태그.
 - 착용 부위: apparel.bodyPartGroups.
 - 착용 레이어: apparel.layers.

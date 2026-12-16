@@ -36,7 +36,8 @@ namespace Lilly.ApparelStatCloner.Settings
             get
             {
                 string source = DefNamePrefix ?? DefaultDefNamePrefix;
-                string normalized = new string(source.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
+                string normalized = new string(source.Where(c =>
+                    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_').ToArray());
                 return string.IsNullOrEmpty(normalized) ? DefaultDefNamePrefix : normalized;
             }
         }

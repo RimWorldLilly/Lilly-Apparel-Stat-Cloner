@@ -103,7 +103,7 @@ namespace Lilly.ApparelStatCloner.UI
 
             allCategories = ExpandCategoryHierarchy(allApparel.SelectMany(x => x.thingCategories ?? new List<ThingCategoryDef>()))
                 .Where(x => x != null).GroupBy(x => x.defName).Select(x => x.First())
-                .OrderBy(x => GetCategoryLabel(x.defName), StringComparer.OrdinalIgnoreCase).ToList();
+                .OrderBy(x => GetCategoryPath(x), StringComparer.OrdinalIgnoreCase).ToList();
 
             filterBodyPartGroups = allApparel.SelectMany(x => x.apparel.bodyPartGroups ?? new List<BodyPartGroupDef>())
                 .Where(x => x != null).GroupBy(x => x.defName).Select(x => x.First())
@@ -666,11 +666,15 @@ namespace Lilly.ApparelStatCloner.UI
         private string GetCategoryLabel(string key)
         {
             ThingCategoryDef def = allCategories.FirstOrDefault(x => x.defName == key);
-            if (def == null) return key;
+            return GetCategoryPath(def) ?? key;
+        }
 
+        private static string GetCategoryPath(ThingCategoryDef category)
+        {
+            if (category == null) return null;
             var labels = new Stack<string>();
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            for (ThingCategoryDef current = def; current != null && visited.Add(current.defName); current = current.parent)
+            for (ThingCategoryDef current = category; current != null && visited.Add(current.defName); current = current.parent)
                 labels.Push(current.label ?? current.defName);
             return string.Join(" / ", labels);
         }
@@ -680,10 +684,11 @@ namespace Lilly.ApparelStatCloner.UI
             var visited = new HashSet<string>(StringComparer.Ordinal);
             foreach (ThingCategoryDef category in categories)
             {
-                for (ThingCategoryDef current = category; current != null; current = current.parent)
+                for (ThingCategoryDef current = category; current != null;)
                 {
-                    if (visited.Add(current.defName))
-                        yield return current;
+                    if (!visited.Add(current.defName)) break;
+                    yield return current;
+                    current = current.parent;
                 }
             }
         }

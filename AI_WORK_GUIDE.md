@@ -20,7 +20,7 @@
 - 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
 - Label 뒤에 붙일 문자열 입력을 제공한다. 기본값은 공백-하이픈-공백 Lilly Copy다.
-- DefName 문자열은 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
+- DefName 문자열은 ASCII 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
 
 ### 전체 화면 의류 설정창
 
@@ -35,7 +35,7 @@
 ### 필터 규칙
 
 - 출처 모드: ThingDef.modContentPack 기준. 표시 이름은 모드 이름, 식별 키는 PackageId 우선.
-- 의류 카테고리: ThingDef.thingCategories.
+- 의류 카테고리: ThingDef.thingCategories. 상위 ThingCategoryDef도 계층 경로로 표시하고, 상위 카테고리를 선택하면 하위 카테고리 의류까지 포함한다.
 - Apparel Tags: ThingDef.apparel.tags.
 - Trade Tags: ThingDef.tradeTags.
 - 착용 부위: ThingDef.apparel.bodyPartGroups.
