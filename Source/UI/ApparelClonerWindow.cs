@@ -299,7 +299,7 @@ namespace Lilly.ApparelStatCloner.UI
                         filteredApparelDirty = true;
                     }
                     TooltipHandler.TipRegion(row,
-                        tooltip(key) + "\\n현재 선택된 의류: " + selectedCount(key) + " / 전체: " + totalCount(key));
+                        tooltip(key) + "\n현재 선택된 의류: " + selectedCount(key) + " / 전체: " + totalCount(key));
                 }
                 y += 24f;
             }
@@ -364,7 +364,16 @@ namespace Lilly.ApparelStatCloner.UI
             Rect scrollViewRect = new Rect(0f, 0f, Mathf.Max(0f, viewRect.width - 16f), contentHeight);
 
             Widgets.BeginScrollView(viewRect, ref apparelScroll, scrollViewRect);
-            for (int i = 0; i < filtered.Count; i++)
+
+            // Only draw tiles that intersect the visible scroll region.
+            float tileStride = TileSize + TileGap;
+            int firstVisibleRow = Mathf.Max(0, Mathf.FloorToInt(apparelScroll.y / tileStride));
+            int lastVisibleRow = Mathf.Min(rows - 1,
+                Mathf.CeilToInt((apparelScroll.y + viewRect.height) / tileStride));
+            int firstVisibleIndex = Mathf.Min(filtered.Count, firstVisibleRow * columns);
+            int lastVisibleIndex = Mathf.Min(filtered.Count, (lastVisibleRow + 1) * columns);
+
+            for (int i = firstVisibleIndex; i < lastVisibleIndex; i++)
             {
                 ThingDef def = filtered[i];
                 int col = i % columns;
