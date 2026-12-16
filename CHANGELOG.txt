@@ -1,0 +1,6 @@
+v1.0.1
+- [추가] 선택 의류의 복제 Def 생성 기본 구조
+- [추가] 64×64 의류 타일 및 검색 UI
+- [추가] Stat Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts 설정
+- [추가] Cloth × 1 기본 비용과 원본 비용 상속 선택
+- [문서] AI 인수인계 가이드 작성

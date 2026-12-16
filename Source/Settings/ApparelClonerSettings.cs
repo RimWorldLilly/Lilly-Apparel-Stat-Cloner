@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Lilly.ApparelStatCloner.Generation;
+using RimWorld;
+using Verse;
+
+namespace Lilly.ApparelStatCloner.Settings
+{
+    public sealed class ApparelClonerSettings : ModSettings
+    {
+        private static readonly string[] DefaultApparelTags =
+        {
+            "Royal", "RoyalTier2", "RoyalTier3", "RoyalTier5", "RoyalTier6", "RoyalTier7"
+        };
+
+        public List<string> SelectedThingDefNames;
+        public List<StatValueSetting> StatFactorSettings;
+        public List<StatValueSetting> StatOffsetSettings;
+        public List<string> ApparelTags;
+        public List<string> TradeTags;
+        public List<string> DisabledTradeTags;
+        public List<string> BodyPartGroupNames;
+        public List<string> DisabledBodyPartGroupNames;
+        public bool UseFixedClothCost = true;
+        private bool defaultsInitialized;
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Collections.Look(ref SelectedThingDefNames, "selectedThingDefNames", LookMode.Value);
+            Scribe_Collections.Look(ref StatFactorSettings, "statFactorSettings", LookMode.Deep);
+            Scribe_Collections.Look(ref StatOffsetSettings, "statOffsetSettings", LookMode.Deep);
+            Scribe_Collections.Look(ref ApparelTags, "apparelTags", LookMode.Value);
+            Scribe_Collections.Look(ref TradeTags, "tradeTags", LookMode.Value);
+            Scribe_Collections.Look(ref DisabledTradeTags, "disabledTradeTags", LookMode.Value);
+            Scribe_Collections.Look(ref BodyPartGroupNames, "bodyPartGroupNames", LookMode.Value);
+            Scribe_Collections.Look(ref DisabledBodyPartGroupNames, "disabledBodyPartGroupNames", LookMode.Value);
+            Scribe_Values.Look(ref UseFixedClothCost, "useFixedClothCost", true);
+            Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
+        }
+
+        public void EnsureDefaults()
+        {
+            SelectedThingDefNames ??= new List<string>();
+            StatFactorSettings ??= new List<StatValueSetting>();
+            StatOffsetSettings ??= new List<StatValueSetting>();
+
+            if (!defaultsInitialized)
+            {
+                ApparelTags ??= new List<string>(DefaultApparelTags);
+                TradeTags ??= ApparelTradeTagUtility.DiscoverAllTradeTags();
+                DisabledTradeTags ??= new List<string>();
+                BodyPartGroupNames ??= DefDatabase<BodyPartGroupDef>.AllDefsListForReading
+                    .Select(def => def.defName).Distinct(StringComparer.Ordinal).ToList();
+                DisabledBodyPartGroupNames ??= new List<string>();
+                defaultsInitialized = true;
+            }
+
+            ApparelTags ??= new List<string>();
+            TradeTags ??= new List<string>();
+            DisabledTradeTags ??= new List<string>();
+            BodyPartGroupNames ??= new List<string>();
+            DisabledBodyPartGroupNames ??= new List<string>();
+
+            var disabledTradeTags = new HashSet<string>(DisabledTradeTags, StringComparer.Ordinal);
+            foreach (string tag in ApparelTradeTagUtility.DiscoverAllTradeTags())
+                if (!disabledTradeTags.Contains(tag) && !TradeTags.Contains(tag)) TradeTags.Add(tag);
+
+            var disabledGroups = new HashSet<string>(DisabledBodyPartGroupNames, StringComparer.Ordinal);
+            foreach (BodyPartGroupDef group in DefDatabase<BodyPartGroupDef>.AllDefsListForReading)
+                if (!disabledGroups.Contains(group.defName) && !BodyPartGroupNames.Contains(group.defName)) BodyPartGroupNames.Add(group.defName);
+
+            EnsureStatEntries(StatFactorSettings, 1f);
+            EnsureStatEntries(StatOffsetSettings, 0f);
+
+            RemoveEmptyAndDuplicateStrings(ApparelTags);
+            RemoveEmptyAndDuplicateStrings(TradeTags);
+            RemoveEmptyAndDuplicateStrings(DisabledTradeTags);
+            RemoveEmptyAndDuplicateStrings(BodyPartGroupNames);
+            RemoveEmptyAndDuplicateStrings(DisabledBodyPartGroupNames);
+            RemoveEmptyAndDuplicateStrings(SelectedThingDefNames);
+        }
+
+        private static void EnsureStatEntries(List<StatValueSetting> entries, float defaultValue)
+        {
+            var byName = new HashSet<string>(entries.Where(x => x != null && !string.IsNullOrEmpty(x.StatDefName))
+                .Select(x => x.StatDefName), StringComparer.Ordinal);
+
+            foreach (StatDef stat in DefDatabase<StatDef>.AllDefsListForReading)
+            {
+                if (byName.Add(stat.defName))
+                    entries.Add(new StatValueSetting(stat.defName, defaultValue));
+            }
+
+            entries.RemoveAll(x => x == null || string.IsNullOrEmpty(x.StatDefName));
+            entries.Sort((a, b) =>
+            {
+                StatDef da = DefDatabase<StatDef>.GetNamedSilentFail(a.StatDefName);
+                StatDef db = DefDatabase<StatDef>.GetNamedSilentFail(b.StatDefName);
+                return string.Compare(da?.label ?? a.StatDefName, db?.label ?? b.StatDefName, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
+        private static void RemoveEmptyAndDuplicateStrings(List<string> list)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            list.RemoveAll(x => string.IsNullOrWhiteSpace(x) || !seen.Add(x.Trim()));
+            for (int i = 0; i < list.Count; i++) list[i] = list[i].Trim();
+        }
+    }
+}

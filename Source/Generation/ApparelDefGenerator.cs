@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Lilly.ApparelStatCloner.Defs;
+using Lilly.ApparelStatCloner.Settings;
+using RimWorld;
+using Verse;
+
+namespace Lilly.ApparelStatCloner.Generation
+{
+    public static class ApparelDefGenerator
+    {
+        private const string GeneratedPrefix = "LillyApparelStatCloner_";
+        private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo ApparelInterferenceCache = typeof(ApparelProperties).GetField("interferingBodyPartGroups", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        public static void Generate(ApparelClonerSettings settings, ModContentPack content)
+        {
+            if (settings == null || content == null) return;
+            settings.EnsureDefaults();
+
+            var usedHashes = new HashSet<ushort>(DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
+            bool addedAny = false;
+
+            foreach (string sourceName in settings.SelectedThingDefNames.ToList())
+            {
+                ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(sourceName);
+                if (source == null || source.apparel == null || source.defName.StartsWith(GeneratedPrefix, StringComparison.Ordinal))
+                {
+                    Log.Warning("[Lilly Apparel Stat Cloner] 선택한 원본 의류를 찾지 못했거나 의류 Def가 아닙니다: " + sourceName);
+                    continue;
+                }
+
+                string cloneName = GeneratedPrefix + source.defName;
+                if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
+                    continue;
+
+                try
+                {
+                    ThingDef clone = CloneThingDef(source);
+                    clone.defName = cloneName;
+                    clone.label = (source.label.NullOrEmpty() ? source.defName : source.label) + " (복제)";
+                    clone.description = source.description;
+                    clone.ClearCachedData();
+                    clone.modContentPack = content;
+                    clone.generated = true;
+                    clone.shortHash = 0;
+                    clone.index = ushort.MaxValue;
+                    clone.ResolveDefNameHash();
+
+                    ApplyStatOffsets(clone, settings);
+                    ApplyStatFactors(clone, settings);
+                    ApplyApparelTags(clone, settings);
+                    ApplyTradeTags(clone, settings);
+                    ApplyBodyPartGroups(clone, settings);
+                    ApplyCosts(clone, settings);
+                    PrepareApparelProperties(clone);
+
+                    clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
+                    DefDatabase<ThingDef>.Add(clone);
+                    clone.PostSetIndices();
+                    addedAny = true;
+                    Log.Message("[Lilly Apparel Stat Cloner] 의류 Def 생성: " + source.defName + " -> " + clone.defName);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Apparel Stat Cloner] 의류 복제 실패: " + source.defName + "\n" + ex);
+                }
+            }
+
+            if (addedAny)
+            {
+                DefDatabase<ThingDef>.InitializeShortHashDictionary();
+                ApparelProperties.ResetStaticData();
+                PawnApparelGenerator.Reset();
+            }
+        }
+
+        private static ThingDef CloneThingDef(ThingDef source)
+        {
+            var clone = (ThingDef)MemberwiseCloneMethod.Invoke(source, null);
+            clone.statBases = CloneStatModifiers(source.statBases);
+            clone.equippedStatOffsets = CloneStatModifiers(source.equippedStatOffsets);
+            clone.tradeTags = source.tradeTags == null ? new List<string>() : new List<string>(source.tradeTags);
+            clone.costList = CloneCostList(source.costList);
+            clone.modExtensions = source.modExtensions == null ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
+
+            clone.apparel = (ApparelProperties)MemberwiseCloneMethod.Invoke(source.apparel, null);
+            clone.apparel.tags = source.apparel.tags == null ? new List<string>() : new List<string>(source.apparel.tags);
+            clone.apparel.bodyPartGroups = source.apparel.bodyPartGroups == null
+                ? new List<BodyPartGroupDef>() : new List<BodyPartGroupDef>(source.apparel.bodyPartGroups);
+            clone.apparel.layers = source.apparel.layers == null
+                ? new List<ApparelLayerDef>() : new List<ApparelLayerDef>(source.apparel.layers);
+            clone.apparel.forceEyesVisibleForRotations = source.apparel.forceEyesVisibleForRotations == null
+                ? new List<int>() : new List<int>(source.apparel.forceEyesVisibleForRotations);
+            return clone;
+        }
+
+        private static List<StatModifier> CloneStatModifiers(List<StatModifier> source)
+        {
+            if (source == null) return new List<StatModifier>();
+            return source.Select(x => x == null ? null : new StatModifier { stat = x.stat, value = x.value }).ToList();
+        }
+
+        private static List<ThingDefCountClass> CloneCostList(List<ThingDefCountClass> source)
+        {
+            if (source == null) return null;
+            return source.Select(x => x == null ? null : new ThingDefCountClass(x.thingDef, x.count) { stuff = x.stuff }).ToList();
+        }
+
+        private static void ApplyStatOffsets(ThingDef clone, ApparelClonerSettings settings)
+        {
+            foreach (StatValueSetting entry in settings.StatOffsetSettings.Where(x => x.Enabled))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat == null) continue;
+                StatModifier existing = clone.equippedStatOffsets.FirstOrDefault(x => x != null && x.stat == stat);
+                if (existing != null) existing.value = entry.Value;
+                else clone.equippedStatOffsets.Add(new StatModifier { stat = stat, value = entry.Value });
+            }
+        }
+
+        private static void ApplyStatFactors(ThingDef clone, ApparelClonerSettings settings)
+        {
+            List<StatModifier> factors = settings.StatFactorSettings.Where(x => x.Enabled)
+                .Select(x => new StatModifier
+                {
+                    stat = DefDatabase<StatDef>.GetNamedSilentFail(x.StatDefName),
+                    value = x.Value
+                })
+                .Where(x => x.stat != null).ToList();
+
+            clone.modExtensions.RemoveAll(x => x is ApparelStatFactorsExtension);
+            if (factors.Count > 0)
+                clone.modExtensions.Add(new ApparelStatFactorsExtension { statFactors = factors });
+        }
+
+        private static void ApplyApparelTags(ThingDef clone, ApparelClonerSettings settings)
+        {
+            AddUnique(clone.apparel.tags, settings.ApparelTags);
+        }
+
+        private static void ApplyTradeTags(ThingDef clone, ApparelClonerSettings settings)
+        {
+            if (clone.tradeTags == null) clone.tradeTags = new List<string>();
+            AddUnique(clone.tradeTags, settings.TradeTags);
+        }
+
+        private static void ApplyBodyPartGroups(ThingDef clone, ApparelClonerSettings settings)
+        {
+            foreach (string name in settings.BodyPartGroupNames)
+            {
+                BodyPartGroupDef group = DefDatabase<BodyPartGroupDef>.GetNamedSilentFail(name);
+                if (group != null && !clone.apparel.bodyPartGroups.Contains(group))
+                    clone.apparel.bodyPartGroups.Add(group);
+            }
+        }
+
+        private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)
+        {
+            if (!settings.UseFixedClothCost) return;
+            ThingDef cloth = ThingDefOf.Cloth;
+            if (cloth == null)
+            {
+                Log.Warning("[Lilly Apparel Stat Cloner] Cloth Def를 찾지 못해 원본 제작 비용을 유지합니다: " + clone.defName);
+                return;
+            }
+            clone.costList = new List<ThingDefCountClass> { new ThingDefCountClass(cloth, 1) };
+            clone.costListForDifficulty = null;
+        }
+
+        private static void PrepareApparelProperties(ThingDef clone)
+        {
+            if (ApparelInterferenceCache != null)
+                ApparelInterferenceCache.SetValue(clone.apparel, null);
+            clone.apparel.PostLoadSpecial(clone);
+        }
+
+        private static void AddUnique(List<string> target, IEnumerable<string> values)
+        {
+            if (target == null) return;
+            var seen = new HashSet<string>(target.Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
+            foreach (string value in values)
+            {
+                if (!string.IsNullOrWhiteSpace(value) && seen.Add(value.Trim()))
+                    target.Add(value.Trim());
+            }
+        }
+
+        private static ushort CreateUniqueShortHash(string defName, HashSet<ushort> used)
+        {
+            int candidate = GenText.StableStringHash(defName) % 65535;
+            if (candidate < 0) candidate = -candidate;
+            ushort hash = (ushort)candidate;
+            int attempts = 0;
+            while (hash == 0 || used.Contains(hash))
+            {
+                hash = (ushort)(hash + 1);
+                attempts++;
+                if (attempts > 65534)
+                    throw new InvalidOperationException("ThingDef shortHash 공간이 부족합니다.");
+            }
+            used.Add(hash);
+            return hash;
+        }
+    }
+}
