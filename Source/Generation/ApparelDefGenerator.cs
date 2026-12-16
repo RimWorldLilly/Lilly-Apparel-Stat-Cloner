@@ -167,6 +167,11 @@ namespace Lilly.ApparelStatCloner.Generation
             var clone = (RecipeMakerProperties)MemberwiseCloneMethod.Invoke(source, null);
             clone.recipeUsers = source.recipeUsers == null
                 ? null : new List<ThingDef>(source.recipeUsers);
+            if (source.defaultIngredientFilter != null)
+            {
+                clone.defaultIngredientFilter = new ThingFilter();
+                clone.defaultIngredientFilter.CopyAllowancesFrom(source.defaultIngredientFilter);
+            }
             return clone;
         }
 

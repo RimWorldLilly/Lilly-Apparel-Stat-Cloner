@@ -1,3 +1,6 @@
+v1.6.16
+- [수정] 복제 RecipeMakerProperties의 defaultIngredientFilter도 독립 복사해 새 RecipeDef의 참조 해결 과정에서 원본 필터가 공유되지 않도록 처리
+
 v1.6.15
 - [수정] 게임 시작 후 등록되는 복제 의류의 자동 제작 RecipeDef도 별도로 생성해 실제 제작대에 표시되도록 처리
 - [수정] 새 레시피 등록 후 모든 제작대의 AllRecipes 캐시를 초기화해 새 제작대 설정을 반영
