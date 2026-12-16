@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Lilly.ApparelStatCloner.Generation;
 using Lilly.ApparelStatCloner.Settings;
 using RimWorld;
 using UnityEngine;
@@ -25,8 +24,6 @@ namespace Lilly.ApparelStatCloner.UI
         private readonly LillyApparelStatClonerMod mod;
         private readonly ApparelClonerSettings settings;
         private readonly List<ThingDef> allApparel;
-        private readonly List<string> allTradeTags;
-        private readonly List<BodyPartGroupDef> allBodyPartGroups;
         private readonly List<ModFilterInfo> modFilters;
         private readonly List<ThingCategoryDef> allCategories;
         private readonly List<BodyPartGroupDef> filterBodyPartGroups;
@@ -67,11 +64,8 @@ namespace Lilly.ApparelStatCloner.UI
 
         private Vector2 filterScroll;
         private Vector2 apparelScroll;
-        private Vector2 settingsScroll;
         private string searchText = string.Empty;
         private string filterSearchText = string.Empty;
-        private string newApparelTag = string.Empty;
-        private string newTradeTag = string.Empty;
         private string filterPresetName = string.Empty;
         private bool selectedOnly;
         private bool showMods = true;
@@ -80,10 +74,6 @@ namespace Lilly.ApparelStatCloner.UI
         private bool showTradeTags;
         private bool showBodyParts;
         private bool showLayers;
-        private bool showCost = true;
-        private bool showApparelTagSettings;
-        private bool showTradeTagSettings;
-        private bool showBodyPartSettings;
 
         public ApparelClonerWindow(LillyApparelStatClonerMod mod)
         {
@@ -96,10 +86,6 @@ namespace Lilly.ApparelStatCloner.UI
                 .Where(x => x != null && x.apparel != null && x.modContentPack != mod.Content)
                 .OrderBy(x => x.label ?? x.defName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(x => x.defName, StringComparer.Ordinal).ToList();
-
-            allTradeTags = ApparelTradeTagUtility.DiscoverAllTradeTags();
-            allBodyPartGroups = DefDatabase<BodyPartGroupDef>.AllDefsListForReading
-                .OrderBy(x => x.label ?? x.defName, StringComparer.OrdinalIgnoreCase).ToList();
 
             modFilters = allApparel.GroupBy(GetModKey)
                 .Select(group =>
@@ -164,19 +150,17 @@ namespace Lilly.ApparelStatCloner.UI
         {
             Widgets.DrawMenuSection(inRect);
             Rect content = inRect.ContractedBy(8f);
-            float sideWidth = Mathf.Max(SidePaneMinimum, content.width / 6f);
             float spacing = 6f;
-            if (sideWidth * 2f + spacing * 2f > content.width - 360f)
-                sideWidth = Mathf.Max(170f, (content.width - 360f - spacing * 2f) / 2f);
+            float filterWidth = Mathf.Max(SidePaneMinimum, content.width / 6f);
+            if (filterWidth > content.width - 366f)
+                filterWidth = Mathf.Max(170f, content.width - 366f);
 
-            float centerWidth = content.width - sideWidth * 2f - spacing * 2f;
-            Rect filterRect = new Rect(content.x, content.y, sideWidth, content.height);
-            Rect apparelRect = new Rect(filterRect.xMax + spacing, content.y, centerWidth, content.height);
-            Rect settingsRect = new Rect(apparelRect.xMax + spacing, content.y, sideWidth, content.height);
+            Rect filterRect = new Rect(content.x, content.y, filterWidth, content.height);
+            Rect apparelRect = new Rect(filterRect.xMax + spacing, content.y,
+                content.xMax - filterRect.xMax - spacing, content.height);
 
             DrawFilterPane(filterRect);
             DrawApparelPane(apparelRect);
-            DrawSettingsPane(settingsRect);
         }
 
         public override void PreClose()
@@ -450,138 +434,6 @@ namespace Lilly.ApparelStatCloner.UI
             return filteredApparelCache;
         }
 
-        private void DrawSettingsPane(Rect rect)
-        {
-            Widgets.DrawMenuSection(rect);
-            Rect inner = rect.ContractedBy(7f);
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "의류 공통 설정");
-            Rect noteRect = new Rect(inner.x, inner.y + 25f, inner.width, 34f);
-            Widgets.Label(noteRect, "스탯 관리는 메인 모드 옵션의 '스탯 설정' 창에서 관리합니다.");
-
-            int tradeTagCount = allTradeTags.Concat(settings.TradeTags).Distinct(StringComparer.Ordinal).Count();
-            float contentHeight = 0f;
-            contentHeight += 27f + (showCost ? 53f : 0f);
-            contentHeight += 27f + (showApparelTagSettings ? settings.ApparelTags.Count * 26f + 30f : 0f);
-            contentHeight += 27f + (showTradeTagSettings ? tradeTagCount * 24f + 30f : 0f);
-            contentHeight += 27f + (showBodyPartSettings ? allBodyPartGroups.Count * 24f : 0f);
-
-            Rect scrollRect = new Rect(inner.x, inner.y + 62f, inner.width, inner.height - 62f);
-            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, inner.width - 16f), Mathf.Max(scrollRect.height, contentHeight));
-            Widgets.BeginScrollView(scrollRect, ref settingsScroll, viewRect);
-
-            float y = 0f;
-            DrawCostSettings(viewRect.width, ref y);
-            DrawApparelTags(viewRect.width, ref y);
-            DrawTradeTags(viewRect.width, ref y);
-            DrawBodyPartGroups(viewRect.width, ref y);
-            Widgets.EndScrollView();
-        }
-
-        private void DrawCostSettings(float width, ref float y)
-        {
-            showCost = DrawSectionHeader("Costs", showCost, width, ref y);
-            if (!showCost) return;
-
-            if (Widgets.RadioButtonLabeled(new Rect(0f, y, width, 24f), "천 1개 고정", settings.UseFixedClothCost))
-                settings.UseFixedClothCost = true;
-            y += 25f;
-            if (Widgets.RadioButtonLabeled(new Rect(0f, y, width, 24f), "원본 비용 상속", !settings.UseFixedClothCost))
-                settings.UseFixedClothCost = false;
-            y += 28f;
-        }
-
-        private void DrawApparelTags(float width, ref float y)
-        {
-            showApparelTagSettings = DrawSectionHeader("Apparel Tags 추가", showApparelTagSettings, width, ref y);
-            if (!showApparelTagSettings) return;
-
-            for (int i = 0; i < settings.ApparelTags.Count; i++)
-            {
-                Rect row = new Rect(0f, y, width, 24f);
-                settings.ApparelTags[i] = Widgets.TextField(new Rect(row.x, row.y, row.width - 30f, row.height), settings.ApparelTags[i]);
-                if (Widgets.ButtonText(new Rect(row.xMax - 27f, row.y, 27f, row.height), "X"))
-                    settings.ApparelTags.RemoveAt(i--);
-                y += 26f;
-            }
-
-            Rect addRect = new Rect(0f, y, width - 48f, 24f);
-            newApparelTag = Widgets.TextField(addRect, newApparelTag);
-            if (Widgets.ButtonText(new Rect(width - 45f, y, 45f, 24f), "추가") && !string.IsNullOrWhiteSpace(newApparelTag))
-            {
-                AddUnique(settings.ApparelTags, newApparelTag);
-                newApparelTag = string.Empty;
-            }
-            y += 30f;
-        }
-
-        private void DrawTradeTags(float width, ref float y)
-        {
-            showTradeTagSettings = DrawSectionHeader("Trade Tags 추가", showTradeTagSettings, width, ref y);
-            if (!showTradeTagSettings) return;
-
-            List<string> all = new List<string>(allTradeTags);
-            foreach (string selectedOnlyTag in settings.TradeTags.ToList())
-                if (!all.Contains(selectedOnlyTag)) all.Add(selectedOnlyTag);
-
-            foreach (string tag in all.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
-            {
-                bool enabled = settings.TradeTags.Contains(tag);
-                Widgets.CheckboxLabeled(new Rect(0f, y, width, 23f), tag, ref enabled);
-                if (enabled)
-                {
-                    AddUnique(settings.TradeTags, tag);
-                    settings.DisabledTradeTags.Remove(tag);
-                }
-                else
-                {
-                    settings.TradeTags.Remove(tag);
-                    AddUnique(settings.DisabledTradeTags, tag);
-                }
-                y += 24f;
-            }
-
-            Rect addRect = new Rect(0f, y, width - 48f, 24f);
-            newTradeTag = Widgets.TextField(addRect, newTradeTag);
-            if (Widgets.ButtonText(new Rect(width - 45f, y, 45f, 24f), "추가") && !string.IsNullOrWhiteSpace(newTradeTag))
-            {
-                AddUnique(settings.TradeTags, newTradeTag);
-                settings.DisabledTradeTags.Remove(newTradeTag.Trim());
-                newTradeTag = string.Empty;
-            }
-            y += 30f;
-        }
-
-        private void DrawBodyPartGroups(float width, ref float y)
-        {
-            showBodyPartSettings = DrawSectionHeader("Covered Body Parts 추가", showBodyPartSettings, width, ref y);
-            if (!showBodyPartSettings) return;
-
-            foreach (BodyPartGroupDef group in allBodyPartGroups)
-            {
-                bool enabled = settings.BodyPartGroupNames.Contains(group.defName);
-                Widgets.CheckboxLabeled(new Rect(0f, y, width, 23f), (group.label ?? group.defName) + " [" + group.defName + "]", ref enabled);
-                if (enabled)
-                {
-                    AddUnique(settings.BodyPartGroupNames, group.defName);
-                    settings.DisabledBodyPartGroupNames.Remove(group.defName);
-                }
-                else
-                {
-                    settings.BodyPartGroupNames.Remove(group.defName);
-                    AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
-                }
-                y += 24f;
-            }
-        }
-
-        private static bool DrawSectionHeader(string label, bool expanded, float width, ref float y)
-        {
-            if (Widgets.ButtonText(new Rect(0f, y, width, 25f), (expanded ? "▼ " : "▶ ") + label))
-                expanded = !expanded;
-            y += 27f;
-            return expanded;
-        }
-
         private void ResetFilters()
         {
             selectedMods.Clear();
@@ -848,10 +700,6 @@ namespace Lilly.ApparelStatCloner.UI
                 settings.SelectedThingDefNames.Add(defName);
         }
 
-        private static void AddUnique(List<string> list, string value)
-        {
-            string trimmed = value.Trim();
-            if (!list.Contains(trimmed)) list.Add(trimmed);
-        }
+
     }
 }

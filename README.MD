@@ -15,7 +15,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 
 ## 의류 설정창
 
-화면은 필터 약 1/6, 의류 타일 목록 약 4/6, 의류 속성 설정 약 1/6을 기준으로 배치됩니다. 낮은 해상도에서는 양쪽 패널에 최소 너비를 적용합니다. 우측에는 비용, Apparel Tags, Trade Tags, Covered Body Parts만 남으며 스탯 편집은 별도 스탯 관리 창으로 이동했습니다.
+화면은 좌측 필터 약 1/6, 의류 타일 목록 약 5/6의 2단 구성입니다. 낮은 해상도에서는 필터 최소 너비를 적용합니다. 비용, Apparel Tags, Trade Tags, Covered Body Parts를 포함한 모든 공통 설정은 별도 스탯 관리 창으로 이동했습니다.
 
 ### 필터
 
@@ -39,13 +39,12 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - 전체 선택 수, 현재 검색/필터 결과 수, 결과 중 선택 수를 표시합니다.
 - 필터 결과 전체 선택, 필터 결과 선택 해제, 전체 선택 해제를 제공합니다.
 
-### 의류 속성 설정
+### 별도 스탯 및 의류 공통 설정 창
 
-- Apparel Tags, Trade Tags, Covered Body Parts, Costs 설정을 제공합니다.
+- Stat Factor, Stat Offset, 의류 공통 설정을 3열로 관리합니다.
+- 오른쪽 공통 설정 영역에서 Costs, Apparel Tags, Trade Tags, Covered Body Parts를 관리합니다.
 - 비용 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
-
-### 별도 스탯 관리 창
-
+- Apparel Tags는 직접 추가/삭제할 수 있고, Trade Tags와 Covered Body Parts는 체크로 적용 여부를 관리합니다.
 - Stat Factor / Stat Offset을 좌우 독립 스크롤 목록으로 관리합니다.
 - 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다.
 - 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
