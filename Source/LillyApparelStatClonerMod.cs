@@ -17,6 +17,8 @@ namespace Lilly.ApparelStatCloner
         private static bool harmonyPatched;
         private Vector2 settingsScroll;
         private List<ThingDef> availableCostMaterials;
+        private List<ThingDef> availableRecipeWorkTables;
+        private string recipeWorkTableSearch = "";
         private readonly Dictionary<string, string> costCountBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -48,6 +50,10 @@ namespace Lilly.ApparelStatCloner
             Rect area = inRect.ContractedBy(4f);
             float estimatedHeight = 360f;
             estimatedHeight += 42f;
+            estimatedHeight += 190f;
+            if (Settings.RecipeUserMode == RecipeUserEditMode.Add
+                || Settings.RecipeUserMode == RecipeUserEditMode.Replace)
+                estimatedHeight += 54f + GetAvailableRecipeWorkTables().Count * 28f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
             Rect viewRect = new Rect(0f, 0f, area.width, Mathf.Max(area.height, estimatedHeight));
@@ -108,6 +114,92 @@ namespace Lilly.ApparelStatCloner
                 "체크하면 복제 의류의 thingCategories를 Lilly_Costumes_Category 하나로 교체합니다. "
                 + "원본 의류 Def의 카테고리는 변경하지 않습니다. 해제하면 원본 카테고리를 유지합니다.");
             y += 32f;
+
+            Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 레시피 제작대");
+            y += 27f;
+
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "원본 제작대 설정 유지", Settings.RecipeUserMode == RecipeUserEditMode.KeepOriginal))
+            {
+                Settings.RecipeUserMode = RecipeUserEditMode.KeepOriginal;
+                WriteSettings();
+            }
+            y += 25f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "선택한 제작대 추가", Settings.RecipeUserMode == RecipeUserEditMode.Add))
+            {
+                Settings.RecipeUserMode = RecipeUserEditMode.Add;
+                WriteSettings();
+            }
+            y += 25f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "선택한 제작대로 교체", Settings.RecipeUserMode == RecipeUserEditMode.Replace))
+            {
+                Settings.RecipeUserMode = RecipeUserEditMode.Replace;
+                WriteSettings();
+            }
+            y += 25f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "레시피 제작대 없음", Settings.RecipeUserMode == RecipeUserEditMode.None))
+            {
+                Settings.RecipeUserMode = RecipeUserEditMode.None;
+                WriteSettings();
+            }
+            y += 27f;
+
+            TooltipHandler.TipRegion(new Rect(0f, y - 104f, viewRect.width, 100f),
+                "원본 유지: 원본 의류의 제작대 목록을 그대로 사용합니다.\n"
+                + "추가: 선택한 제작대를 원본 목록에 더합니다.\n"
+                + "교체: 선택한 제작대만 사용합니다.\n"
+                + "없음: 복제 의류의 자동 제작 레시피를 생성하지 않습니다.");
+
+            if (Settings.RecipeUserMode == RecipeUserEditMode.Add
+                || Settings.RecipeUserMode == RecipeUserEditMode.Replace)
+            {
+                List<ThingDef> workTables = GetAvailableRecipeWorkTables();
+                int selectedCount = Settings.RecipeUserDefNames.Count(name =>
+                    workTables.Any(def => string.Equals(def.defName, name, StringComparison.Ordinal)));
+                Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                    "제작대 선택 (" + selectedCount + "개 선택)");
+                y += 25f;
+
+                Rect searchRect = new Rect(0f, y, viewRect.width, 24f);
+                recipeWorkTableSearch = Widgets.TextField(searchRect, recipeWorkTableSearch);
+                TooltipHandler.TipRegion(searchRect, "제작대 표시 이름 또는 DefName 검색");
+                y += 27f;
+
+                string search = recipeWorkTableSearch.Trim();
+                foreach (ThingDef workTable in workTables)
+                {
+                    string label = workTable.label ?? workTable.defName;
+                    if (!string.IsNullOrEmpty(search)
+                        && label.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0
+                        && workTable.defName.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0
+                        && (workTable.modContentPack?.Name ?? string.Empty)
+                            .IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+
+                    bool selected = Settings.RecipeUserDefNames.Contains(workTable.defName);
+                    Rect optionRect = new Rect(0f, y, viewRect.width, 24f);
+                    Widgets.CheckboxLabeled(optionRect,
+                        workTable.LabelCap.ToString() + " [" + workTable.defName + "]", ref selected);
+                    if (selected != Settings.RecipeUserDefNames.Contains(workTable.defName))
+                    {
+                        if (selected)
+                            Settings.RecipeUserDefNames.Add(workTable.defName);
+                        else
+                            Settings.RecipeUserDefNames.RemoveAll(name =>
+                                string.Equals(name, workTable.defName, StringComparison.Ordinal));
+                        WriteSettings();
+                    }
+
+                    TooltipHandler.TipRegion(optionRect,
+                        "DefName: " + workTable.defName + "\n출처 모드: "
+                        + (workTable.modContentPack?.Name ?? "Core"));
+                    y += 25f;
+                }
+            }
+            y += 10f;
 
             Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 제작 비용");
             y += 27f;
@@ -239,6 +331,20 @@ namespace Lilly.ApparelStatCloner
             }
 
             WriteSettings();
+        }
+
+        private List<ThingDef> GetAvailableRecipeWorkTables()
+        {
+            if (availableRecipeWorkTables == null)
+            {
+                availableRecipeWorkTables = DefDatabase<ThingDef>.AllDefsListForReading
+                    .Where(def => def != null && def.IsWorkTable)
+                    .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(def => def.defName, StringComparer.Ordinal)
+                    .ToList();
+            }
+
+            return availableRecipeWorkTables;
         }
 
         private List<ThingDef> GetAvailableCostMaterials()

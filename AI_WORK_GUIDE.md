@@ -25,6 +25,7 @@
 - 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 - 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
+- 레시피 제작대 모드는 `RecipeUserMode`로 저장한다. `KeepOriginal`은 원본 recipeMaker와 제작대 목록 유지, `Add`는 선택한 제작대를 원본 목록에 추가, `Replace`는 선택한 제작대만 사용, `None`은 복제 ThingDef의 `recipeMaker`를 null로 설정해 자동 `Make_<defName>` 레시피 생성을 막는다. 제작대 목록은 `RecipeUserDefNames`에 DefName으로 저장하며, UI는 `ThingDef.IsWorkTable`인 모든 현재 로드된 제작대를 제공한다. 원본 `recipeMaker`가 null이면 Add/Replace로 새 레시피를 임의 생성하지 않고 경고 후 그대로 둔다. 기본값은 KeepOriginal이다.
 
 ### 전체 화면 의류 설정창
 
@@ -70,12 +71,12 @@
 
 | 경로 | 역할 |
 |---|---|
-| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사 및 제작 비용 설정 |
+| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 레시피 제작대 및 제작 비용 설정 |
 | Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 저장 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
 | Source/Settings/StatValueSetting.cs | StatDef별 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
-| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, DefDatabase 등록 |
+| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, 레시피 제작대 설정 적용, DefDatabase 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |
 | Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |

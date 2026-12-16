@@ -7,6 +7,14 @@ using Verse;
 
 namespace Lilly.ApparelStatCloner.Settings
 {
+    public enum RecipeUserEditMode
+    {
+        KeepOriginal,
+        Add,
+        Replace,
+        None
+    }
+
     public sealed class ApparelClonerSettings : ModSettings
     {
         private const string DefaultDefNamePrefix = "LillyApparelStatCloner_";
@@ -33,6 +41,8 @@ namespace Lilly.ApparelStatCloner.Settings
         public bool UseCustomCost = true;
         public List<ApparelCostSetting> CustomCostMaterials;
         public bool ReplaceThingCategoriesWithLillyCostumesCategory;
+        public RecipeUserEditMode RecipeUserMode = RecipeUserEditMode.KeepOriginal;
+        public List<string> RecipeUserDefNames;
         private bool customCostDefaultsInitialized;
         private bool defaultsInitialized;
 
@@ -71,6 +81,8 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
             Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
                 "replaceThingCategoriesWithLillyCostumesCategory", false);
+            Scribe_Collections.Look(ref RecipeUserDefNames, "recipeUserDefNames", LookMode.Value);
+            Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", RecipeUserEditMode.KeepOriginal);
             Scribe_Values.Look(ref customCostDefaultsInitialized, "customCostDefaultsInitialized", false);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
         }
@@ -84,6 +96,7 @@ namespace Lilly.ApparelStatCloner.Settings
             StatOffsetSettings ??= new List<StatValueSetting>();
             FilterPresets ??= new List<ApparelFilterPreset>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
+            RecipeUserDefNames ??= new List<string>();
 
             if (!customCostDefaultsInitialized)
             {
@@ -134,6 +147,7 @@ namespace Lilly.ApparelStatCloner.Settings
             RemoveEmptyAndDuplicateStrings(BodyPartGroupNames);
             RemoveEmptyAndDuplicateStrings(DisabledBodyPartGroupNames);
             RemoveEmptyAndDuplicateStrings(SelectedThingDefNames);
+            RemoveEmptyAndDuplicateStrings(RecipeUserDefNames);
             FilterPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
         }
 

@@ -59,6 +59,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     ApplyTradeTags(clone, settings);
                     ApplyBodyPartGroups(clone, settings);
                     ApplyThingCategoryOverride(clone, settings);
+                    ApplyRecipeUserOverride(clone, settings);
                     ApplyCosts(clone, settings);
                     PrepareApparelProperties(clone);
 
@@ -91,6 +92,7 @@ namespace Lilly.ApparelStatCloner.Generation
             clone.thingCategories = source.thingCategories == null
                 ? new List<ThingCategoryDef>() : new List<ThingCategoryDef>(source.thingCategories);
             clone.costList = CloneCostList(source.costList);
+            clone.recipeMaker = CloneRecipeMaker(source.recipeMaker);
             clone.modExtensions = source.modExtensions == null ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
 
             clone.apparel = (ApparelProperties)MemberwiseCloneMethod.Invoke(source.apparel, null);
@@ -101,6 +103,16 @@ namespace Lilly.ApparelStatCloner.Generation
                 ? new List<ApparelLayerDef>() : new List<ApparelLayerDef>(source.apparel.layers);
             clone.apparel.forceEyesVisibleForRotations = source.apparel.forceEyesVisibleForRotations == null
                 ? new List<int>() : new List<int>(source.apparel.forceEyesVisibleForRotations);
+            return clone;
+        }
+
+        private static RecipeMakerProperties CloneRecipeMaker(RecipeMakerProperties source)
+        {
+            if (source == null) return null;
+
+            var clone = (RecipeMakerProperties)MemberwiseCloneMethod.Invoke(source, null);
+            clone.recipeUsers = source.recipeUsers == null
+                ? null : new List<ThingDef>(source.recipeUsers);
             return clone;
         }
 
@@ -180,6 +192,53 @@ namespace Lilly.ApparelStatCloner.Generation
             // Equivalent to an XML thingCategories list with Inherit="False":
             // use only the requested category on the clone, without modifying the source Def.
             clone.thingCategories = new List<ThingCategoryDef> { category };
+        }
+
+        private static void ApplyRecipeUserOverride(ThingDef clone, ApparelClonerSettings settings)
+        {
+            switch (settings.RecipeUserMode)
+            {
+                case RecipeUserEditMode.KeepOriginal:
+                    return;
+
+                case RecipeUserEditMode.None:
+                    // A null recipeMaker prevents RecipeDefGenerator from creating Make_<defName>.
+                    clone.recipeMaker = null;
+                    return;
+
+                case RecipeUserEditMode.Add:
+                case RecipeUserEditMode.Replace:
+                    if (clone.recipeMaker == null)
+                    {
+                        Log.Warning("[Lilly Apparel Stat Cloner] 원본 의류에 recipeMaker가 없어 제작대를 수정할 수 없습니다: "
+                            + clone.defName);
+                        return;
+                    }
+
+                    var selectedWorkTables = new List<ThingDef>();
+                    foreach (string defName in settings.RecipeUserDefNames)
+                    {
+                        ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                        if (workTable != null && workTable.IsWorkTable && !selectedWorkTables.Contains(workTable))
+                            selectedWorkTables.Add(workTable);
+                    }
+
+                    if (settings.RecipeUserMode == RecipeUserEditMode.Replace)
+                    {
+                        // An empty list intentionally leaves the generated recipe without a worktable.
+                        clone.recipeMaker.recipeUsers = selectedWorkTables;
+                    }
+                    else
+                    {
+                        if (clone.recipeMaker.recipeUsers == null)
+                            clone.recipeMaker.recipeUsers = new List<ThingDef>();
+
+                        foreach (ThingDef workTable in selectedWorkTables)
+                            if (!clone.recipeMaker.recipeUsers.Contains(workTable))
+                                clone.recipeMaker.recipeUsers.Add(workTable);
+                    }
+                    return;
+            }
         }
 
         private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)
