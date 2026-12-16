@@ -26,7 +26,7 @@
 - 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 - 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
-- `Defs/ThingDefs_Buildings/Lilly_ClothingTable.xml`은 1×1 `WorkTable` 상속 제작대다. 128×128 전용 텍스처는 `Textures/Things/Building/Production/LillyClothingTable.png`를 사용한다. `ThingDef.IsWorkTable` 검색 결과에 자동 포함되며 `RecipeUserDefNames`에 기본 선택으로 추가한다. 기본 레시피 모드 KeepOriginal은 유지하므로 실제 사용은 Add/Replace를 선택해야 한다.
+- `Defs/ThingDefs_Buildings/Lilly_ClothingTable.xml`은 1×1 `WorkTable` 상속 제작대다. 128×128 전용 텍스처는 `Textures/Things/Building/Production/LillyClothingTable.png`를 사용한다. `ThingDef.IsWorkTable` 검색 결과에 자동 포함되며 `RecipeUserDefNames`에 기본 선택으로 추가한다. 기본 레시피 모드 KeepOriginal은 유지하므로 실제 사용은 Add/Replace를 선택해야 한다. 또한 `Patches/WorkGiverDef_ApparelClothingTable.xml`에서 바닐라 `DoBillsMakeApparel`의 `fixedBillGiverDefs`에 이 작업대를 추가한다. `recipeUsers`만 추가하면 Bills 탭에 레시피가 보여도 의류 작업 처리기가 해당 작업대를 검색하지 않아 폰이 작업하지 않는다.
 - 레시피 제작대 모드는 `RecipeUserMode`로 저장한다. `KeepOriginal`은 원본 recipeMaker와 제작대 목록 유지, `Add`는 선택한 제작대를 원본 목록에 추가, `Replace`는 선택한 제작대만 사용, `None`은 복제 ThingDef의 `recipeMaker`를 null로 설정해 자동 `Make_<defName>` 레시피 생성을 막는다. `RecipeMakerProperties`와 `recipeUsers`, `defaultIngredientFilter`는 원본과 독립되게 복사한다. 제작대 목록은 `RecipeUserDefNames`에 DefName으로 저장하며, UI는 `ThingDef.IsWorkTable`인 모든 현재 로드된 제작대를 제공한다. 원본 `recipeMaker`가 null이면 Add/Replace로 새 레시피를 임의 생성하지 않고 경고 후 그대로 둔다. 기본값은 KeepOriginal이다.
 
 ### 전체 화면 의류 설정창
@@ -80,6 +80,7 @@
 | Source/Settings/StatValueSetting.cs | StatDef별 Stat Bases/Factor/Offset 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
 | Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, 레시피 제작대 설정 적용, DefDatabase 등록 |
+| Patches/WorkGiverDef_ApparelClothingTable.xml | DoBillsMakeApparel의 fixedBillGiverDefs에 전용 의류 제작대 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |
 | Source/Patches/StatWorker_ApparelFactorsPatch.cs | 착용 의류의 Stat Factor 적용 |
@@ -98,6 +99,7 @@
 - ShortHashGiver.GiveAllShortHashes()를 다시 호출하지 않는다.
 - RimWorld 1.7 ThingDef의 equippedStatOffsets를 Offset에 사용한다. Stat Factor는 ApparelStatFactorsExtension에 저장하고 Harmony postfix에서 적용한다.
 - Trade Tags의 자동 발견은 기존 ApparelTradeTagUtility 구현을 유지한다.
+- 전용 의류 작업대는 `RecipeMakerProperties.recipeUsers`뿐 아니라 바닐라 `DoBillsMakeApparel.fixedBillGiverDefs`에도 등록해야 한다. 전자는 작업 지시의 레시피 표시/허용 작업대를, 후자는 폰이 의류 제작 작업 대상으로 검색할 건물을 결정한다. 둘 중 하나만 설정하면 레시피가 표시되더라도 실제 작업이 시작되지 않을 수 있다.
 - 복제 Def는 `LongEventHandler.ExecuteWhenFinished` 시점에 등록한다. 일반 `DefGenerator.GenerateImpliedDefs_PreResolve` 단계가 이미 지나갔으므로, `ApparelDefGenerator.Generate`는 `RecipeDefGenerator.ImpliedRecipeDefs()`를 다시 열거해 생성 의류를 결과물로 하는 RecipeDef만 `DefGenerator.AddImpliedDef<RecipeDef>`로 추가 등록하고 즉시 `ResolveReferences()`를 호출한다. 이후 `ThingDef.allRecipesCached`를 반사로 초기화해 제작대의 `AllRecipes`가 갱신되게 한다. `recipeMaker == null`인 복제 의류에는 자동 제작 RecipeDef가 만들어지지 않는다. 설정 변경은 다음 게임 시작부터 적용한다. 실행 중 등록된 Def를 제거하거나 덮어쓰지 않는다.
 - UI 네임스페이스 안에서 게임의 정적 UI 타입을 참조할 때는 global::Verse.UI처럼 완전 수식 이름을 사용한다.
 - 필터는 UI에 보이는 항목만 바꾼다. 필터 조작으로 복제 대상 선택 목록을 변경하지 않는다.
@@ -116,6 +118,7 @@
 
 ## 검증 필요 항목
 
+- `Lilly_ClothingTable`에서 복제 의류 작업 지시 추가 후 폰이 실제로 작업을 시작하는지 확인
 - UI 패널 최소 너비 및 작은 해상도의 레이아웃
 - DLC/모드의 출처 PackageId 표기
 - ThingCategoryDef, Apparel Tags, Trade Tags, BodyPartGroupDef, ApparelLayerDef 필터의 실제 데이터 완전성
