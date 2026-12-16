@@ -16,6 +16,7 @@ namespace Lilly.ApparelStatCloner
         public const string HarmonyId = "Lilly.ApparelStatCloner";
         private static bool harmonyPatched;
         private Vector2 settingsScroll;
+        private const float SettingsScrollbarReserve = 20f;
         private List<ThingDef> availableCostMaterials;
         private List<ThingDef> availableRecipeWorkTables;
         private string recipeWorkTableSearch = "";
@@ -56,7 +57,11 @@ namespace Lilly.ApparelStatCloner
                 estimatedHeight += 54f + GetAvailableRecipeWorkTables().Count * 28f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
-            Rect viewRect = new Rect(0f, 0f, area.width, Mathf.Max(area.height, estimatedHeight));
+            // Reserve the vertical scrollbar gutter inside the content width. Widgets use
+            // viewRect.width for their right edge, so using area.width lets the scrollbar
+            // overlap the final 15-20 pixels of buttons, labels and text fields.
+            float contentWidth = Mathf.Max(0f, area.width - SettingsScrollbarReserve);
+            Rect viewRect = new Rect(0f, 0f, contentWidth, Mathf.Max(area.height, estimatedHeight));
             Widgets.BeginScrollView(area, ref settingsScroll, viewRect);
 
             float y = 0f;
