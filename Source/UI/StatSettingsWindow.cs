@@ -230,6 +230,8 @@ namespace Lilly.ApparelStatCloner.UI
             if (!list.Contains(trimmed)) list.Add(trimmed);
         }
 
+        private const float ModGroupHeaderHeight = 23f;
+
         private void DrawStatPane(Rect rect, string title, List<StatValueSetting> entries, string paneKey, ref Vector2 scroll)
         {
             Widgets.DrawMenuSection(rect);
@@ -241,6 +243,11 @@ namespace Lilly.ApparelStatCloner.UI
                 .Where(entry => IsVisible(entry, selectedMod))
                 .ToList();
             int enabledVisible = visible.Count(entry => entry.Enabled);
+            List<IGrouping<string, StatValueSetting>> visibleGroups = visible
+                .GroupBy(entry => GetStatModKey(entry.StatDefName))
+                .OrderBy(group => GetStatModFilterLabel(group.Key), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             float filterButtonWidth = Mathf.Min(190f, inner.width * 0.52f);
             Rect titleRect = new Rect(inner.x, inner.y, inner.width - filterButtonWidth - 5f, 24f);
@@ -254,52 +261,85 @@ namespace Lilly.ApparelStatCloner.UI
 
             Rect scrollRect = new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f);
             float viewWidth = Mathf.Max(0f, inner.width - 16f);
-            float contentHeight = Mathf.Max(scrollRect.height, visible.Count * RowHeight + 4f);
+            float groupedContentHeight = visibleGroups.Sum(group =>
+                ModGroupHeaderHeight + group.Count() * RowHeight) + 4f;
+            float contentHeight = Mathf.Max(scrollRect.height, groupedContentHeight);
             Rect viewRect = new Rect(0f, 0f, viewWidth, contentHeight);
 
             Widgets.BeginScrollView(scrollRect, ref scroll, viewRect);
             float y = 0f;
-            foreach (StatValueSetting entry in visible)
+            foreach (IGrouping<string, StatValueSetting> group in visibleGroups)
             {
-                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-                string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
-                string displayName = translatedName + " [" + entry.StatDefName + "]";
-                string description = stat?.description ?? "이 StatDef에는 별도 설명이 없습니다.";
+                DrawStatModGroupHeader(
+                    new Rect(0f, y, viewRect.width, ModGroupHeaderHeight),
+                    GetStatModFilterLabel(group.Key),
+                    group.Count());
+                y += ModGroupHeaderHeight;
 
-                float valueWidth = Mathf.Min(92f, Mathf.Max(68f, viewRect.width * 0.22f));
-                Rect rowRect = new Rect(0f, y, viewRect.width, 24f);
-                Rect checkRect = new Rect(rowRect.x, rowRect.y,
-                    Mathf.Max(0f, rowRect.width - valueWidth - 5f), rowRect.height);
-                bool enabled = entry.Enabled;
-                Widgets.CheckboxLabeled(checkRect, displayName, ref enabled);
-                entry.Enabled = enabled;
+                foreach (StatValueSetting entry in group)
+                {
+                    StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                    string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
+                    string displayName = translatedName + " [" + entry.StatDefName + "]";
+                    string description = stat?.description ?? "이 StatDef에는 별도 설명이 없습니다.";
 
-                string key = paneKey + ":" + entry.StatDefName;
-                if (!numericBuffers.TryGetValue(key, out string buffer))
-                    buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
+                    float valueWidth = Mathf.Min(92f, Mathf.Max(68f, viewRect.width * 0.22f));
+                    Rect rowRect = new Rect(0f, y, viewRect.width, 24f);
+                    Rect checkRect = new Rect(rowRect.x, rowRect.y,
+                        Mathf.Max(0f, rowRect.width - valueWidth - 5f), rowRect.height);
+                    bool enabled = entry.Enabled;
+                    Widgets.CheckboxLabeled(checkRect, displayName, ref enabled);
+                    entry.Enabled = enabled;
 
-                Rect valueRect = new Rect(rowRect.xMax - valueWidth, rowRect.y, valueWidth, 23f);
-                // Factor/Offset live in separate scroll views with matching local row coordinates.
-                // Give every numeric field a stable, unique IMGUI name so keyboard focus cannot
-                // be confused between the two panes or neighboring StatDef rows.
-                string controlName = "LillyApparelStatCloner_"
-                    + (paneKey == "base" ? "Base_" : paneKey == "factor" ? "Factor_" : "Offset_") + entry.StatDefName;
-                GUI.SetNextControlName(controlName);
-                string changed = Widgets.TextField(valueRect, buffer);
-                numericBuffers[key] = changed;
-                if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
-                    && !float.IsNaN(value) && !float.IsInfinity(value))
-                    entry.Value = value;
+                    string key = paneKey + ":" + entry.StatDefName;
+                    if (!numericBuffers.TryGetValue(key, out string buffer))
+                        buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
 
-                string tooltip = "표시 이름: " + translatedName
-                    + "\nStatDefName: " + entry.StatDefName
-                    + "\n적용 방식: " + (paneKey == "base" ? "Stat Bases (기본값)"
-                        : paneKey == "factor" ? "Stat Factor (배율)" : "Stat Offset (가산)")
-                    + "\n\n" + description;
-                TooltipHandler.TipRegion(rowRect, tooltip);
-                y += RowHeight;
+                    Rect valueRect = new Rect(rowRect.xMax - valueWidth, rowRect.y, valueWidth, 23f);
+                    // Factor/Offset live in separate scroll views with matching local row coordinates.
+                    // Give every numeric field a stable, unique IMGUI name so keyboard focus cannot
+                    // be confused between the two panes or neighboring StatDef rows.
+                    string controlName = "LillyApparelStatCloner_"
+                        + (paneKey == "base" ? "Base_" : paneKey == "factor" ? "Factor_" : "Offset_") + entry.StatDefName;
+                    GUI.SetNextControlName(controlName);
+                    string changed = Widgets.TextField(valueRect, buffer);
+                    numericBuffers[key] = changed;
+                    if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                        && !float.IsNaN(value) && !float.IsInfinity(value))
+                        entry.Value = value;
+
+                    string tooltip = "표시 이름: " + translatedName
+                        + "\nStatDefName: " + entry.StatDefName
+                        + "\n적용 방식: " + (paneKey == "base" ? "Stat Bases (기본값)"
+                            : paneKey == "factor" ? "Stat Factor (배율)" : "Stat Offset (가산)")
+                        + "\n\n" + description;
+                    TooltipHandler.TipRegion(rowRect, tooltip);
+                    y += RowHeight;
+                }
             }
             Widgets.EndScrollView();
+        }
+
+        private string GetStatModKey(string statDefName)
+        {
+            return statModByDefName.TryGetValue(statDefName, out string packageId)
+                ? packageId
+                : "Ludeon.Core";
+        }
+
+        private void DrawStatModGroupHeader(Rect rect, string modName, int count)
+        {
+            Widgets.DrawBoxSolid(rect, new Color(0.035f, 0.15f, 0.17f, 0.96f));
+            Widgets.DrawBoxSolid(new Rect(rect.x, rect.y, 3f, rect.height),
+                new Color(0.1f, 0.82f, 0.86f, 1f));
+
+            Color previousColor = GUI.color;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            GUI.color = new Color(0.72f, 0.96f, 0.97f, 1f);
+            Widgets.Label(new Rect(rect.x + 8f, rect.y, Mathf.Max(0f, rect.width - 12f), rect.height),
+                modName + "  (" + count + ")");
+            GUI.color = previousColor;
+            Text.Anchor = TextAnchor.UpperLeft;
         }
 
         private void BuildStatModFilters()
