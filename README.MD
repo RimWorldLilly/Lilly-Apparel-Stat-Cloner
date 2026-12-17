@@ -45,11 +45,11 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 
 ### 별도 스탯 및 의류 공통 설정 창
 
-- Stat Factor, Stat Offset, 의류 공통 설정을 3열로 관리합니다.
+- Stat Bases, Stat Factor, Stat Offset, 의류 공통 설정을 4열로 관리합니다.
 - 오른쪽 공통 설정 영역에서 Apparel Tags, Trade Tags, Covered Body Parts를 관리합니다.
 - 제작 비용은 모드 옵션에서 관리합니다. 직접 설정 모드에서는 여러 종류의 재료를 추가하고 재료별 정수 수량을 지정할 수 있습니다. 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
 - Apparel Tags는 직접 추가/삭제할 수 있고, Trade Tags와 Covered Body Parts는 체크로 적용 여부를 관리합니다.
-- Stat Factor / Stat Offset을 좌우 독립 스크롤 목록으로 관리합니다.
+- Stat Bases / Stat Factor / Stat Offset 목록은 StatDef를 정의한 모드별로 묶고, 각 그룹 위에 색상 헤더와 항목 수를 표시합니다. 기존 모드 필터 드롭다운과 검색 기능도 유지합니다.
 - 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다. 표시 이름이 같으면 StatDefName 순으로 고정 정렬해 목록 위치가 바뀌지 않도록 합니다.
 - 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
 - 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽에 적용됩니다.
