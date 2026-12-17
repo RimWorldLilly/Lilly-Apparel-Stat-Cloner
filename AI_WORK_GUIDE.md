@@ -63,6 +63,7 @@
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
 - 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
+- Stat Bases, Stat Factor, Stat Offset의 각 목록은 StatDef.modContentPack을 기준으로 모드별 그룹으로 표시한다. 그룹 헤더는 짙은 청록색 배경, 청록색 왼쪽 강조선, 밝은 청록색 모드명 및 그룹 내 항목 수를 사용한다. 이 그룹 표시는 목록 전체를 한눈에 구분하기 위한 것이며 기존 모드 필터 드롭다운과 텍스트 검색은 그대로 유지한다.
 - Factor와 Offset 목록 각각의 상단에 모드 필터 드롭다운을 제공한다. 기본 선택은 `전체 항목`이며 StatDef.modContentPack의 PackageId 기준으로 모드별 필터링한다. 모드 필터와 텍스트 검색은 AND로 결합하고 두 목록의 선택은 독립적으로 유지한다.
 - StatBase/Factor/Offset 설정 목록은 번역 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
 - 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
