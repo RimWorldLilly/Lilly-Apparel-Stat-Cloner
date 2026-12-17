@@ -46,6 +46,7 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<string> RecipeUserDefNames;
         private bool customCostDefaultsInitialized;
         private bool defaultsInitialized;
+        private bool tradeTagsDefaultSelectionMigrated;
 
         public string EffectiveDefNamePrefix
         {
@@ -87,6 +88,7 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", RecipeUserEditMode.KeepOriginal);
             Scribe_Values.Look(ref customCostDefaultsInitialized, "customCostDefaultsInitialized", false);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
+            Scribe_Values.Look(ref tradeTagsDefaultSelectionMigrated, "tradeTagsDefaultSelectionMigrated", false);
         }
 
         public void EnsureDefaults()
@@ -124,7 +126,8 @@ namespace Lilly.ApparelStatCloner.Settings
             if (!defaultsInitialized)
             {
                 ApparelTags ??= new List<string>(DefaultApparelTags);
-                TradeTags ??= ApparelTradeTagUtility.DiscoverAllTradeTags();
+                // Additional trade tags are opt-in. The source apparel's own tradeTags remain intact.
+                TradeTags ??= new List<string>();
                 DisabledTradeTags ??= new List<string>();
                 BodyPartGroupNames ??= DefDatabase<BodyPartGroupDef>.AllDefsListForReading
                     .Select(def => def.defName).Distinct(StringComparer.Ordinal).ToList();
@@ -138,9 +141,21 @@ namespace Lilly.ApparelStatCloner.Settings
             BodyPartGroupNames ??= new List<string>();
             DisabledBodyPartGroupNames ??= new List<string>();
 
-            var disabledTradeTags = new HashSet<string>(DisabledTradeTags, StringComparer.Ordinal);
-            foreach (string tag in ApparelTradeTagUtility.DiscoverAllTradeTags())
-                if (!disabledTradeTags.Contains(tag) && !TradeTags.Contains(tag)) TradeTags.Add(tag);
+            // Older versions populated TradeTags with every discovered tag by default. Clear only
+            // that recognizable legacy default once; preserve customized selections and custom tags.
+            if (!tradeTagsDefaultSelectionMigrated)
+            {
+                var discoveredTradeTags = new HashSet<string>(
+                    ApparelTradeTagUtility.DiscoverAllTradeTags(), StringComparer.Ordinal);
+                var savedTradeTags = new HashSet<string>(TradeTags, StringComparer.Ordinal);
+                if (DisabledTradeTags.Count == 0 && savedTradeTags.Count > 0
+                    && savedTradeTags.SetEquals(discoveredTradeTags))
+                {
+                    TradeTags.Clear();
+                    Log.Message("[Lilly Apparel Stat Cloner] 기존 자동 전체 선택 Trade Tags를 해제했습니다. 원본 의류의 tradeTags는 유지됩니다.");
+                }
+                tradeTagsDefaultSelectionMigrated = true;
+            }
 
             var disabledGroups = new HashSet<string>(DisabledBodyPartGroupNames, StringComparer.Ordinal);
             foreach (BodyPartGroupDef group in DefDatabase<BodyPartGroupDef>.AllDefsListForReading)

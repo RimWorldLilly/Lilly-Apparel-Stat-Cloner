@@ -126,8 +126,8 @@ namespace Lilly.ApparelStatCloner.UI
 
             float contentHeight = 0f;
             contentHeight += 27f + (showApparelTagSettings ? settings.ApparelTags.Count * 26f + 30f : 0f);
-            contentHeight += 27f + (showTradeTagSettings ? allTradeTags.Count * 24f + 30f : 0f);
-            contentHeight += 27f + (showBodyPartSettings ? allBodyPartGroups.Count * 24f : 0f);
+            contentHeight += 27f + (showTradeTagSettings ? 26f + allTradeTags.Count * 24f + 30f : 0f);
+            contentHeight += 27f + (showBodyPartSettings ? 26f + allBodyPartGroups.Count * 24f : 0f);
 
             Rect scrollRect = new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f);
             Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, inner.width - 16f), Mathf.Max(scrollRect.height, contentHeight));
@@ -166,6 +166,15 @@ namespace Lilly.ApparelStatCloner.UI
         {
             showTradeTagSettings = DrawSectionHeader("Trade Tags 추가", showTradeTagSettings, width, ref y);
             if (!showTradeTagSettings) return;
+
+            float buttonGap = 4f;
+            float buttonWidth = Mathf.Max(0f, (width - buttonGap) / 2f);
+            if (Widgets.ButtonText(new Rect(0f, y, buttonWidth, 23f), "전체 선택"))
+                SetTradeTagsEnabled(true);
+            if (Widgets.ButtonText(new Rect(buttonWidth + buttonGap, y, buttonWidth, 23f), "전체 해제"))
+                SetTradeTagsEnabled(false);
+            y += 26f;
+
             foreach (string tag in allTradeTags)
             {
                 bool enabled = settings.TradeTags.Contains(tag);
@@ -193,10 +202,36 @@ namespace Lilly.ApparelStatCloner.UI
             y += 30f;
         }
 
+        private void SetTradeTagsEnabled(bool enabled)
+        {
+            foreach (string tag in allTradeTags)
+            {
+                if (enabled)
+                {
+                    AddUnique(settings.TradeTags, tag);
+                    settings.DisabledTradeTags.Remove(tag);
+                }
+                else
+                {
+                    settings.TradeTags.Remove(tag);
+                    AddUnique(settings.DisabledTradeTags, tag);
+                }
+            }
+        }
+
         private void DrawBodyPartGroups(float width, ref float y)
         {
             showBodyPartSettings = DrawSectionHeader("Covered Body Parts 추가", showBodyPartSettings, width, ref y);
             if (!showBodyPartSettings) return;
+
+            float buttonGap = 4f;
+            float buttonWidth = Mathf.Max(0f, (width - buttonGap) / 2f);
+            if (Widgets.ButtonText(new Rect(0f, y, buttonWidth, 23f), "전체 선택"))
+                SetBodyPartGroupsEnabled(true);
+            if (Widgets.ButtonText(new Rect(buttonWidth + buttonGap, y, buttonWidth, 23f), "전체 해제"))
+                SetBodyPartGroupsEnabled(false);
+            y += 26f;
+
             foreach (BodyPartGroupDef group in allBodyPartGroups)
             {
                 bool enabled = settings.BodyPartGroupNames.Contains(group.defName);
@@ -213,6 +248,23 @@ namespace Lilly.ApparelStatCloner.UI
                     AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
                 }
                 y += 24f;
+            }
+        }
+
+        private void SetBodyPartGroupsEnabled(bool enabled)
+        {
+            foreach (BodyPartGroupDef group in allBodyPartGroups)
+            {
+                if (enabled)
+                {
+                    AddUnique(settings.BodyPartGroupNames, group.defName);
+                    settings.DisabledBodyPartGroupNames.Remove(group.defName);
+                }
+                else
+                {
+                    settings.BodyPartGroupNames.Remove(group.defName);
+                    AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
+                }
             }
         }
 

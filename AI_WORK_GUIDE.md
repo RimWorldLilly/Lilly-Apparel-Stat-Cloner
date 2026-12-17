@@ -69,7 +69,9 @@
 - 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
 - 활성화된 Factor/Offset 항목 수를 표시한다.
 - Stat Bases/Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
+- TradeTags는 추가 태그 목록이며 기본값은 빈 목록(전체 미선택)이다. CloneThingDef가 원본 ThingDef.tradeTags를 복사하므로 원본 태그는 유지되고, 사용자가 TradeTags 설정에서 직접 체크한 태그만 추가된다. 기본 설정 초기화에서 모든 발견 태그를 자동으로 선택하거나 새로 발견된 태그를 자동 추가하지 않는다. 이전 버전의 자동 전체 선택 상태만 1회 마이그레이션하며, 기존 사용자 선택/사용자 지정 태그는 가능한 한 보존한다.
 - Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
+- StatSettingsWindow의 Trade Tags와 Covered Body Parts 체크 목록에는 각 목록별 `전체 선택` / `전체 해제` 버튼을 둔다. Apparel Tags는 수동 입력 태그 목록이므로 개별 추가/삭제 UI를 유지한다.
 
 ## 주요 파일
 
