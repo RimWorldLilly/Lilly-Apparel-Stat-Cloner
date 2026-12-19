@@ -98,6 +98,35 @@ namespace Lilly.ApparelStatCloner.Generation
             }
         }
 
+        /// <summary>
+        /// Builds an unregistered apparel Def for the stat preview window.
+        /// The source Def and DefDatabase are never modified.
+        /// </summary>
+        public static ThingDef CreatePreviewApparelDef(ThingDef source, ApparelClonerSettings settings)
+        {
+            if (source == null || source.apparel == null || settings == null)
+                return null;
+
+            settings.EnsureDefaults();
+
+            ThingDef preview = CloneThingDef(source);
+            preview.defName = "LillyApparelStatCloner_Preview_" + source.defName;
+            preview.label = source.label;
+            preview.description = source.description;
+            preview.generated = true;
+            preview.ClearCachedData();
+
+            // Only settings that can affect the apparel's own stats or its wear coverage
+            // are needed here. The preview Def is deliberately not registered.
+            ApplyStatBases(preview, settings);
+            ApplyStatOffsets(preview, settings);
+            ApplyStatFactors(preview, settings);
+            ApplyBodyPartGroups(preview, settings);
+            PrepareApparelProperties(preview);
+
+            return preview;
+        }
+
         public static bool TryGetGeneratedApparelSource(ThingDef generatedApparel, out ThingDef sourceApparel)
         {
             sourceApparel = null;

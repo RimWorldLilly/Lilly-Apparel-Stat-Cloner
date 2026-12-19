@@ -106,8 +106,11 @@ namespace Lilly.ApparelStatCloner.UI
         {
             Widgets.DrawMenuSection(inRect);
             Rect content = inRect.ContractedBy(8f);
-            Widgets.Label(new Rect(content.x, content.y, content.width, 25f),
+            Widgets.Label(new Rect(content.x, content.y, Mathf.Max(0f, content.width - 142f), 25f),
                 "스탯 및 의류 태그 설정");
+            Rect previewButtonRect = new Rect(content.xMax - 136f, content.y, 136f, 25f);
+            if (Widgets.ButtonText(previewButtonRect, "통계 미리보기"))
+                Find.WindowStack.Add(new StatPreviewWindow(mod));
 
             Rect searchRect = new Rect(content.x, content.y + 27f,
                 Mathf.Min(440f, content.width * 0.36f), 25f);

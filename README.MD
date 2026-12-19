@@ -71,6 +71,18 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat B
 
 원본 Def는 수정하지 않습니다. 카테고리 교체와 레시피 제작대 변경도 복제 Def에만 적용됩니다. 복제 Def는 기본 Def 로딩이 끝난 뒤 생성되므로, 생성 직후 `ThingCategoryDef.childThingDefs` 및 상위 카테고리 캐시를 갱신하고 `StorageSettings.ResetStaticData()`를 호출해 신규 보관 필터의 목록에도 반영합니다. 기존 저장 구역/저장 건물의 필터는 원본 `ThingDef`의 허용 여부를 복제 의류에 이관합니다. 복제 의류를 개별 차단한 상태는 저장 필터에 별도로 기록해 재시작 후에도 유지하며, 필터 복사 시 해당 차단 설정도 함께 복사합니다. 레시피 제작대 옵션의 기본값은 원본 설정 유지입니다. `Lilly_Costumes_Category` Def를 찾지 못하면 원본 카테고리를 유지하고 경고합니다. 현재 생성 이름이 이미 존재하면 충돌하는 Def를 덮어쓰지 않고 건너뜁니다.
 
+## 폰 통계 미리보기
+
+스탯 설정 창 오른쪽 위의 **통계 미리보기** 버튼으로 엽니다.
+
+- 의류 설정에서 복제 대상으로 선택한 의류 하나를 골라 현재 입력 중인 Base / Factor / Offset 및 Covered Body Parts 설정을 적용해 봅니다.
+- **폰 통계 변화** 탭은 고정 조건의 임시 성인 인간형 폰(남성, 25세, 백스토리·이념·장비 없음)을 기준으로 의류 착용 전후의 실제 Pawn StatWorker 결과와 변화량을 비교합니다.
+- **의류 자체 스탯** 탭은 원본 ThingDef와 현재 설정을 반영한 임시 ThingDef의 자체 스탯을 비교합니다.
+- StatCategoryDef 분류별 접기/펼치기, 검색, 변화가 있는 항목만 표시 기능을 제공합니다.
+- 미리보기용 ThingDef는 DefDatabase에 등록하지 않습니다. 임시 폰과 임시 Apparel만 사용하고 창을 닫으면 정리합니다. 실제 정착민, 원본 의류 Def, 생성된 복제 Def는 수정하지 않습니다.
+- 미리보기 의류는 현재 선택된 복제 대상 목록에서 고릅니다. 선택 항목이 없거나 기본 테스트 폰이 착용할 수 없는 의류는 폰 통계 비교를 수행하지 않습니다.
+- 재료 기반 의류는 기본 재료를 사용해 계산합니다. 실제 게임 내 품질, 재료, 폰의 유전자·특성·건강 상태가 다른 경우 실제 폰의 결과와 차이가 날 수 있습니다.
+
 ## 빌드
 
 모드 루트에서 Build.bat을 실행합니다. .NET SDK 10, RimWorld 1.7 게임 루트 DLL 및 Harmony 3.0 참조가 필요합니다. 경로 및 빌드 규칙은 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 따릅니다.

@@ -110,6 +110,7 @@
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
 | Source/UI/ApparelClonerWindow.cs | 2단 전체 화면 UI, 필터 및 의류 선택 |
 | Source/UI/StatSettingsWindow.cs | 모드 목록 + 단일 StatDef 테이블(Base/Factor/Offset) + 3개 태그 패널을 1:4:1:1:1 비율로 표시 |
+| Source/UI/StatPreviewWindow.cs | 임시 성인 인간형 폰과 임시 의류를 사용해 Pawn 통계 전후 및 의류 자체 스탯을 비교 |
 | Source/UI/RecipeWorkTableSettingsWindow.cs | 레시피 제작대 모드, 제작대 선택 및 전용 프리셋 서브창 |
 | Source/Settings/StatSettingsPreset.cs | 스탯/태그 및 분류 접힘 상태 프리셋 |
 | Source/Settings/CategoryStatSettingsPreset.cs | StatCategoryDef별 Base/Factor/Offset 프리셋 |
@@ -135,6 +136,20 @@
 - 메인 의류 검색 결과는 검색/필터/선택 조건 변경 시에만 재계산하고 매 OnGUI 호출마다 LINQ 파이프라인을 재실행하지 않는다.
 - 좌측 필터와 중앙 의류 타일 렌더링은 스크롤 뷰포트와 교차하는 행만 실제 위젯/툴팁/텍스처를 그린다. 화면 밖 항목은 높이와 인덱스만 계산한다.
 
+## 폰 통계 미리보기 서브창
+
+- 접근 위치: StatSettingsWindow 제목 오른쪽 위의 "통계 미리보기" 버튼. 별도의 독립 Window StatPreviewWindow를 연다.
+- 대상 의류: ApparelClonerSettings.SelectedThingDefNames 안의 원본 의류만 선택 목록으로 제공한다. 첫 번째 유효 의류를 기본값으로 선택한다.
+- 기준 폰: PawnKindDefOf.Colonist로 생성하는 성인 인간형 테스트 폰. Rand seed를 격리하고 고정 성별(남성), 생물학/연대기 나이 25, 이념/백스토리/장비 없음, 나이 특성 0으로 만든다. Faction은 null, Context는 NonPlayer다.
+- 테스트 폰은 창 인스턴스당 한 번만 생성한다. 선택 의류 변경/재계산 때에는 기존 테스트 Apparel만 제거하고 동일한 테스트 폰을 재사용한다. 창 닫기에서 임시 Apparel과 폰을 Destroy한다.
+- Pawn 통계는 StatDef.showOnPawns, showOnHumanlikes, showOnNonWildManHumanlikes가 참이고 alwaysHide가 아닌 항목을 대상으로 한다. 각 스탯은 테스트 폰의 StatWorker.GetValue(StatRequest.For(pawn), true) 결과를 착용 전/후로 보관한다. 실제 의류 장착 중의 바닐라 StatPart/StatWorker 경로를 사용하므로 Factor Harmony 패치도 실제 장비 계산 경로를 거친다.
+- 의류 자체 스탯 탭은 showOnNonWorkTables 통계를 대상으로 원본 ThingDef과 설정을 반영한 미등록 임시 ThingDef를 StatRequest.For(BuildableDef, stuff, QualityCategory.Normal)로 비교한다. 의류 자체 값은 폰의 최종 능력치와 구분한다.
+- 미리보기 Def 생성은 ApparelDefGenerator.CreatePreviewApparelDef를 사용한다. 기존 CloneThingDef 경로를 이용하되 Base/Factor/Offset/BodyPartGroups만 적용한다. DefDatabase.Add, PostSetIndices, shortHash 재할당, ThingCategory/Recipe/Storage 캐시 갱신을 호출하지 않는다.
+- 임시 의류는 원본의 기본 stuff를 사용한다. Stuffable 의류에서 기본 재료를 찾지 못하면 실패 상태를 표시한다.
+- 검색은 표시 이름/DefName/설명, 카테고리는 StatDef.category 및 StatCategoryDef.displayOrder 기준이다. 변화 있는 항목만 필터와 카테고리 접기/펼치기를 제공한다.
+- 미리보기는 ModSettings의 현재 메모리 값을 읽는다. 저장된 값뿐 아니라 설정창에서 아직 입력 중인 값도 계산한다. 다시 계산 버튼으로 재적용한다.
+- 미리보기 창은 실제 폰/원본 Def/생성 Def를 수정하지 않으며, 테스트 폰을 맵이나 WorldPawns에 등록하지 않는다. PawnGenerator의 NonPlayer 생성 경로 및 현재 시나리오 알림은 게임 API를 통해 실행되므로, 별도 검증 시 커스텀 Scenario 호환성을 확인한다.
+
 ## 검증 및 인수인계 규칙
 
 - 실제 컴파일은 사용자의 RimWorld 1.7 DLL과 .NET SDK 10 환경에서 Build.bat으로 검증한다. 컴파일하지 않은 상태에서 성공했다고 보고하지 않는다.
@@ -156,6 +171,9 @@
 - DefName 접두사 및 Label 접미사 변경 후 복제 Def 생성
 - StatDef 툴팁과 현지화 중복 이름 구분
 - shortHash 초기화 및 의류 후보 캐시 갱신
+- 통계 미리보기의 폰 기준값/의류 착용 후 값, Factor와 Offset 반영, Stuffable 의류의 기본 재료 처리
+- 미리보기 창 종료 후 임시 폰/의류가 정리되고 WorldPawns/맵/실제 정착민에 남지 않는지
+- 커스텀 Scenario에서 NonPlayer 폰 생성 알림의 부작용 여부
 
 ## 참조
 
