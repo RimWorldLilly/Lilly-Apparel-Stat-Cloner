@@ -16,7 +16,8 @@
 
 ### 모드 옵션창
 
-- 의류 설정 열기와 스탯 설정 버튼을 같은 줄에 나란히 배치한다.
+- 의류 설정, 스탯 설정, 제작대 설정 버튼을 같은 줄에 나란히 배치한다.
+- 각 서브창 프리셋은 독립적으로 저장한다. 의류는 기존 FilterPresets, 스탯은 StatSettingsPresets, 제작대는 RecipeWorkTablePresets를 사용한다.
 - 모드 옵션 메인창은 세로 스크롤바 너비 20px를 콘텐츠 너비에서 제외한다. 버튼·라벨·입력칸은 `viewRect.width`를 기준으로 배치해 스크롤바 아래로 겹치지 않게 한다.
 - 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
@@ -27,7 +28,7 @@
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 - 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
 - `Defs/ThingDefs_Buildings/Lilly_ClothingTable.xml`은 1×1 `WorkTable` 상속 제작대다. 128×128 전용 텍스처는 `Textures/Things/Building/Production/LillyClothingTable.png`를 사용한다. `ThingDef.IsWorkTable` 검색 결과에 자동 포함되며 `RecipeUserDefNames`에 기본 선택으로 추가한다. 기본 레시피 모드 KeepOriginal은 유지하므로 실제 사용은 Add/Replace를 선택해야 한다. 또한 `Patches/WorkGiverDef_ApparelClothingTable.xml`에서 바닐라 `DoBillsMakeApparel`의 `fixedBillGiverDefs`에 이 작업대를 추가한다. `recipeUsers`만 추가하면 Bills 탭에 레시피가 보여도 의류 작업 처리기가 해당 작업대를 검색하지 않아 폰이 작업하지 않는다.
-- 레시피 제작대 모드는 `RecipeUserMode`로 저장한다. `KeepOriginal`은 원본 recipeMaker와 제작대 목록 유지, `Add`는 선택한 제작대를 원본 목록에 추가, `Replace`는 선택한 제작대만 사용, `None`은 복제 ThingDef의 `recipeMaker`를 null로 설정해 자동 `Make_<defName>` 레시피 생성을 막는다. `RecipeMakerProperties`와 `recipeUsers`, `defaultIngredientFilter`는 원본과 독립되게 복사한다. 제작대 목록은 `RecipeUserDefNames`에 DefName으로 저장하며, UI는 `ThingDef.IsWorkTable`인 모든 현재 로드된 제작대를 제공한다. 원본 `recipeMaker`가 null이면 Add/Replace로 새 레시피를 임의 생성하지 않고 경고 후 그대로 둔다. 기본값은 KeepOriginal이다.
+- 레시피 제작대 모드는 `RecipeUserMode`로 저장한다. `KeepOriginal`은 원본 recipeMaker와 제작대 목록 유지, `Add`는 선택한 제작대를 원본 목록에 추가, `Replace`는 선택한 제작대만 사용, `None`은 복제 ThingDef의 `recipeMaker`를 null로 설정해 자동 `Make_<defName>` 레시피 생성을 막는다. `RecipeMakerProperties`와 `recipeUsers`, `defaultIngredientFilter`는 원본과 독립되게 복사한다. 제작대 목록은 `RecipeUserDefNames`에 DefName으로 저장한다. 선택 UI는 전용 `RecipeWorkTableSettingsWindow` 서브창에만 둔다. 이 창의 프리셋은 `RecipeUserMode`와 `RecipeUserDefNames`를 함께 저장하고 `RecipeWorkTablePresets`에 별도 보관한다. 내장 `Lilly_ClothingTable`은 최초 발견 시 한 번만 기본 선택하고 이후 사용자 해제나 프리셋 적용을 덮어쓰지 않는다. 원본 `recipeMaker`가 null이면 Add/Replace로 새 레시피를 임의 생성하지 않고 경고 후 그대로 둔다. 기본값은 KeepOriginal이다.
 
 ### 전체 화면 의류 설정창
 
@@ -54,14 +55,24 @@
 - 필터 초기화와 필터 프리셋 저장/적용/삭제를 제공한다.
 - 필터 프리셋은 ModSettings에 저장한다.
 
+### 제작대 설정 서브창
+
+- 모드 옵션창의 제작대 설정 버튼으로 연다. 레시피 모드 라디오와 전체 제작대 검색/체크 목록을 이 창에서만 제공한다.
+- 현재 레시피 모드와 선택한 제작대 DefName 목록을 하나의 프리셋에 저장한다. 프리셋 저장/적용/삭제를 제공한다.
+- 검색 결과 전체 선택/해제는 현재 필터된 항목에만 적용한다.
+- 제작대 프리셋은 `RecipeWorkTablePresets`에 보관하며 다른 서브창 프리셋과 섞지 않는다.
+- 내장 `Lilly_ClothingTable` 기본 선택은 한 번만 수행하고, 이후 사용자의 명시적 해제를 다시 덮어쓰지 않는다.
+
 ### 별도 스탯 관리 창
 
 - 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
 - 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
 - 스탯 창은 가로 8등분 비율로 구성한다. 모드 목록 1칸, 통합 스탯 설정 4칸, Apparel Tags 1칸, Trade Tags 1칸, Covered Body Parts 1칸 순서다.
+- 스탯 열의 가로 너비 가중치는 항목명 3, Base 1, Factor 1, Offset 1이다. 기존 항목명 열의 정확히 2배 너비를 확보한다.
 - 통합 스탯 영역은 항목명 / Base / Factor / Offset의 4개 열이다. 각 StatDef를 한 번만 표시하고 Base, Factor, Offset을 같은 행에서 독립 체크박스 + 숫자 입력으로 편집한다. 세 설정의 기존 저장 리스트와 값은 각각 유지한다.
 - 모드 목록의 선택은 통합 스탯 목록 전체에 적용하고, 검색은 표시 이름 / StatDefName / 설명과 AND로 결합한다. StatDef 출처 모드를 세 스탯 열에서 별도로 고르는 UI를 만들지 않는다.
-- 오른쪽 Apparel Tags / Trade Tags / Covered Body Parts는 각각 1칸 너비의 독립 패널 및 스크롤 영역이다. Apparel Tags는 문자열 추가/수정/삭제, Trade Tags와 Body Parts는 체크 목록 및 전체 선택/전체 해제를 제공한다. 제작 비용은 모드 옵션에서 관리한다.
+- 오른쪽 Apparel Tags / Trade Tags / Covered Body Parts는 각각 1칸 너비의 독립 패널 및 스크롤 영역이다. Apparel Tags는 문자열 추가/수정/삭제, Trade Tags와 Body Parts는 체크 목록 및 전체 선택/전체 해제를 제공한다. Covered Body Parts는 `BodyPartGroupDef.modContentPack`의 PackageId 기준 모드 헤더로 그룹화하고 접기/펼치기를 지원한다. 제작 비용은 모드 옵션에서 관리한다.
+- 스탯 프리셋은 Base/Factor/Offset, ApparelTags, TradeTags/DisabledTradeTags, BodyPartGroupNames/DisabledBodyPartGroupNames, 선택 모드·검색 및 접힌 분류/모드 그룹 상태를 저장한다.
 - Stat Bases는 `StatBaseSettings`에 StatDef별 Enabled/Value를 저장한다. 활성화된 항목만 복제 ThingDef의 `statBases`에서 기존 StatModifier 값을 교체하거나 새 항목으로 추가한다. 비활성 항목은 원본 `statBases` 값을 유지한다. 원본 Def는 변경하지 않는다.
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
@@ -77,6 +88,8 @@
 - TradeTags는 추가 태그 목록이며 기본값은 빈 목록(전체 미선택)이다. CloneThingDef가 원본 ThingDef.tradeTags를 복사하므로 원본 태그는 유지되고, 사용자가 TradeTags 설정에서 직접 체크한 태그만 추가된다. 기본 설정 초기화에서 모든 발견 태그를 자동으로 선택하거나 새로 발견된 태그를 자동 추가하지 않는다. 이전 버전의 자동 전체 선택 상태만 1회 마이그레이션하며, 기존 사용자 선택/사용자 지정 태그는 가능한 한 보존한다.
 - Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다. 통합 UI는 저장 구조를 바꾸지 않고 각 StatDefName에 해당하는 세 설정 객체를 한 행에 연결해 표시한다.
 - StatSettingsWindow의 Trade Tags와 Covered Body Parts 체크 목록에는 각 목록별 `전체 선택` / `전체 해제` 버튼을 둔다. Apparel Tags는 수동 입력 태그 목록이므로 개별 추가/삭제 UI를 유지한다.
+- Covered Body Parts는 Def.modContentPack의 PackageId 기준으로 모드별 접이식 헤더를 표시한다. 전체 선택/해제는 접힌 그룹을 포함한 전체 BodyPartGroupDef에 적용한다.
+- StatSettingsPresets는 Base/Factor/Offset, 세 태그 설정, 모드 검색 및 접힌 StatCategoryDef/BodyPartGroup 모드 헤더 상태를 저장한다.
 
 ## 주요 파일
 
@@ -96,6 +109,9 @@
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
 | Source/UI/ApparelClonerWindow.cs | 2단 전체 화면 UI, 필터 및 의류 선택 |
 | Source/UI/StatSettingsWindow.cs | 모드 목록 + 단일 StatDef 테이블(Base/Factor/Offset) + 3개 태그 패널을 1:4:1:1:1 비율로 표시 |
+| Source/UI/RecipeWorkTableSettingsWindow.cs | 레시피 제작대 모드, 제작대 선택 및 전용 프리셋 서브창 |
+| Source/Settings/StatSettingsPreset.cs | 스탯/태그 및 분류 접힘 상태 프리셋 |
+| Source/Settings/RecipeWorkTablePreset.cs | 레시피 모드 및 제작대 선택 목록 프리셋 |
 
 ## 구현상 중요한 점
 

@@ -37,6 +37,8 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<string> BodyPartGroupNames;
         public List<string> DisabledBodyPartGroupNames;
         public List<ApparelFilterPreset> FilterPresets;
+        public List<StatSettingsPreset> StatSettingsPresets;
+        public List<RecipeWorkTablePreset> RecipeWorkTablePresets;
         // Legacy setting retained to migrate saves created before custom material costs.
         private bool legacyUseFixedClothCost = true;
         public bool UseCustomCost = true;
@@ -47,6 +49,7 @@ namespace Lilly.ApparelStatCloner.Settings
         private bool customCostDefaultsInitialized;
         private bool defaultsInitialized;
         private bool tradeTagsDefaultSelectionMigrated;
+        private bool recipeWorkTableDefaultInitialized;
 
         public string EffectiveDefNamePrefix
         {
@@ -79,6 +82,8 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref BodyPartGroupNames, "bodyPartGroupNames", LookMode.Value);
             Scribe_Collections.Look(ref DisabledBodyPartGroupNames, "disabledBodyPartGroupNames", LookMode.Value);
             Scribe_Collections.Look(ref FilterPresets, "filterPresets", LookMode.Deep);
+            Scribe_Collections.Look(ref StatSettingsPresets, "statSettingsPresets", LookMode.Deep);
+            Scribe_Collections.Look(ref RecipeWorkTablePresets, "recipeWorkTablePresets", LookMode.Deep);
             Scribe_Values.Look(ref legacyUseFixedClothCost, "useFixedClothCost", true);
             Scribe_Values.Look(ref UseCustomCost, "useCustomCost", legacyUseFixedClothCost);
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
@@ -89,6 +94,7 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Values.Look(ref customCostDefaultsInitialized, "customCostDefaultsInitialized", false);
             Scribe_Values.Look(ref defaultsInitialized, "defaultsInitialized", false);
             Scribe_Values.Look(ref tradeTagsDefaultSelectionMigrated, "tradeTagsDefaultSelectionMigrated", false);
+            Scribe_Values.Look(ref recipeWorkTableDefaultInitialized, "recipeWorkTableDefaultInitialized", false);
         }
 
         public void EnsureDefaults()
@@ -100,13 +106,18 @@ namespace Lilly.ApparelStatCloner.Settings
             StatFactorSettings ??= new List<StatValueSetting>();
             StatOffsetSettings ??= new List<StatValueSetting>();
             FilterPresets ??= new List<ApparelFilterPreset>();
+            StatSettingsPresets ??= new List<StatSettingsPreset>();
+            RecipeWorkTablePresets ??= new List<RecipeWorkTablePreset>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
             RecipeUserDefNames ??= new List<string>();
-            // Keep the built-in tailoring bench available and preselected in the
-            // Add/Replace picker without changing the user's current recipe mode.
-            if (DefDatabase<ThingDef>.GetNamedSilentFail("Lilly_ClothingTable") != null
-                && !RecipeUserDefNames.Contains("Lilly_ClothingTable"))
-                RecipeUserDefNames.Add("Lilly_ClothingTable");
+            // Preselect the bundled tailoring bench once; do not override later user choices.
+            if (!recipeWorkTableDefaultInitialized
+                && DefDatabase<ThingDef>.GetNamedSilentFail("Lilly_ClothingTable") != null)
+            {
+                if (!RecipeUserDefNames.Contains("Lilly_ClothingTable"))
+                    RecipeUserDefNames.Add("Lilly_ClothingTable");
+                recipeWorkTableDefaultInitialized = true;
+            }
 
             if (!customCostDefaultsInitialized)
             {
@@ -173,6 +184,8 @@ namespace Lilly.ApparelStatCloner.Settings
             RemoveEmptyAndDuplicateStrings(SelectedThingDefNames);
             RemoveEmptyAndDuplicateStrings(RecipeUserDefNames);
             FilterPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
+            StatSettingsPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
+            RecipeWorkTablePresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
         }
 
         private static void EnsureStatEntries(List<StatValueSetting> entries, float defaultValue)

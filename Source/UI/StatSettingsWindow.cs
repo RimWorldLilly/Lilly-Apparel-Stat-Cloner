@@ -19,6 +19,7 @@ namespace Lilly.ApparelStatCloner.UI
         private const float PaneGap = 6f;
         private const float RowHeight = 34f;
         private const float CategoryHeaderHeight = 27f;
+        private const float BodyPartModHeaderHeight = 25f;
         private const string AllStatModsFilter = "__ALL_STAT_MODS__";
         private const string UnclassifiedStatCategoryKey = "__UNCLASSIFIED_STAT_CATEGORY__";
 
@@ -26,6 +27,7 @@ namespace Lilly.ApparelStatCloner.UI
         private readonly ApparelClonerSettings settings;
         private readonly List<string> allTradeTags;
         private readonly List<BodyPartGroupDef> allBodyPartGroups;
+        private readonly List<BodyPartModGroup> bodyPartModGroups;
         private readonly List<string> allStatDefNames = new List<string>();
 
         private readonly Dictionary<string, StatValueSetting> baseSettingsByName =
@@ -45,6 +47,8 @@ namespace Lilly.ApparelStatCloner.UI
 
         private string selectedStatModFilter = AllStatModsFilter;
         private string searchText = string.Empty;
+        private string statPresetName = string.Empty;
+        private string selectedStatPresetName = string.Empty;
         private string newApparelTag = string.Empty;
         private string newTradeTag = string.Empty;
 
@@ -55,6 +59,8 @@ namespace Lilly.ApparelStatCloner.UI
         private Vector2 bodyPartScroll;
 
         private readonly Dictionary<string, bool> collapsedStatCategories =
+            new Dictionary<string, bool>(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> collapsedBodyPartMods =
             new Dictionary<string, bool>(StringComparer.Ordinal);
 
         private readonly Dictionary<string, string> numericBuffers =
@@ -78,6 +84,7 @@ namespace Lilly.ApparelStatCloner.UI
                 .OrderBy(group => group.label ?? group.defName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(group => group.defName, StringComparer.Ordinal)
                 .ToList();
+            bodyPartModGroups = BuildBodyPartModGroups(allBodyPartGroups);
 
             BuildStatSettingsLookup();
             BuildStatModFilters();
@@ -121,7 +128,9 @@ namespace Lilly.ApparelStatCloner.UI
                 + "  |  Offset " + offsetEnabled
                 + "  |  모드: " + GetStatModFilterLabel(selectedStatModFilter));
 
-            float paneY = content.y + 58f;
+            DrawStatPresetControls(content, content.y + 55f);
+
+            float paneY = content.y + 86f;
             float paneHeight = Mathf.Max(100f, content.yMax - paneY);
             // Eight equal width units: Mod (1), Stat table (4), and each tag panel (1).
             float unitWidth = Mathf.Max(1f, (content.width - PaneGap * 4f) / 8f);
@@ -148,6 +157,211 @@ namespace Lilly.ApparelStatCloner.UI
         {
             base.PreClose();
             mod.WriteSettings();
+        }
+
+        private void DrawStatPresetControls(Rect content, float y)
+        {
+            const float gap = 5f;
+            float nameWidth = Mathf.Min(230f, content.width * 0.25f);
+            float menuWidth = Mathf.Min(185f, content.width * 0.2f);
+            Rect nameRect = new Rect(content.x, y, nameWidth, 25f);
+            statPresetName = Widgets.TextField(nameRect, statPresetName);
+            TooltipHandler.TipRegion(nameRect, "현재 스탯 및 태그 설정을 저장할 프리셋 이름");
+
+            Rect saveRect = new Rect(nameRect.xMax + gap, y, 55f, 25f);
+            if (Widgets.ButtonText(saveRect, "저장")) SaveStatSettingsPreset();
+
+            Rect menuRect = new Rect(saveRect.xMax + gap, y, menuWidth, 25f);
+            if (Widgets.ButtonText(menuRect,
+                string.IsNullOrEmpty(selectedStatPresetName) ? "프리셋 불러오기" : selectedStatPresetName))
+                OpenStatPresetMenu();
+
+            Rect deleteRect = new Rect(menuRect.xMax + gap, y, 55f, 25f);
+            if (Widgets.ButtonText(deleteRect, "삭제")) DeleteSelectedStatPreset();
+
+            Rect infoRect = new Rect(deleteRect.xMax + gap, y,
+                Mathf.Max(0f, content.xMax - deleteRect.xMax - gap), 25f);
+            Widgets.Label(infoRect, settings.StatSettingsPresets.Count + "개 저장됨");
+            TooltipHandler.TipRegion(infoRect,
+                "Base/Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts와 접힘 상태를 저장합니다.");
+        }
+
+        private void OpenStatPresetMenu()
+        {
+            if (settings.StatSettingsPresets.Count == 0)
+            {
+                Messages.Message("저장된 스탯 프리셋이 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var options = settings.StatSettingsPresets
+                .OrderBy(preset => preset.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(preset => new FloatMenuOption(preset.Name, () =>
+                {
+                    statPresetName = preset.Name;
+                    selectedStatPresetName = preset.Name;
+                    LoadStatSettingsPreset(preset);
+                }))
+                .ToList();
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void SaveStatSettingsPreset()
+        {
+            string name = (statPresetName ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                Messages.Message("프리셋 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            StatSettingsPreset preset = settings.StatSettingsPresets.FirstOrDefault(item =>
+                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (preset == null)
+            {
+                preset = new StatSettingsPreset();
+                settings.StatSettingsPresets.Add(preset);
+            }
+
+            preset.Name = name;
+            preset.StatBaseSettings = CloneStatSettings(settings.StatBaseSettings);
+            preset.StatFactorSettings = CloneStatSettings(settings.StatFactorSettings);
+            preset.StatOffsetSettings = CloneStatSettings(settings.StatOffsetSettings);
+            preset.ApparelTags = CloneStrings(settings.ApparelTags);
+            preset.TradeTags = CloneStrings(settings.TradeTags);
+            preset.DisabledTradeTags = CloneStrings(settings.DisabledTradeTags);
+            preset.BodyPartGroupNames = CloneStrings(settings.BodyPartGroupNames);
+            preset.DisabledBodyPartGroupNames = CloneStrings(settings.DisabledBodyPartGroupNames);
+            preset.SelectedStatModFilter = selectedStatModFilter;
+            preset.SearchText = searchText;
+            preset.CollapsedCategoryDefNames = collapsedStatCategories
+                .Where(pair => pair.Value).Select(pair => pair.Key).ToList();
+            preset.CollapsedBodyPartModKeys = collapsedBodyPartMods
+                .Where(pair => pair.Value).Select(pair => pair.Key).ToList();
+
+            selectedStatPresetName = name;
+            mod.WriteSettings();
+        }
+
+        private void LoadStatSettingsPreset(StatSettingsPreset preset)
+        {
+            if (preset == null) return;
+
+            MergeStatSettings(settings.StatBaseSettings, preset.StatBaseSettings);
+            MergeStatSettings(settings.StatFactorSettings, preset.StatFactorSettings);
+            MergeStatSettings(settings.StatOffsetSettings, preset.StatOffsetSettings);
+            ReplaceStrings(settings.ApparelTags, preset.ApparelTags);
+            ReplaceStrings(settings.TradeTags, preset.TradeTags);
+            ReplaceStrings(settings.DisabledTradeTags, preset.DisabledTradeTags);
+            ReplaceStrings(settings.BodyPartGroupNames, preset.BodyPartGroupNames);
+            ReplaceStrings(settings.DisabledBodyPartGroupNames, preset.DisabledBodyPartGroupNames);
+
+            // Keep default entries for any StatDefs/body-part groups introduced after a preset was saved.
+            settings.EnsureDefaults();
+
+            allStatDefNames.Clear();
+            baseSettingsByName.Clear();
+            factorSettingsByName.Clear();
+            offsetSettingsByName.Clear();
+            BuildStatSettingsLookup();
+            numericBuffers.Clear();
+
+            foreach (string tag in settings.TradeTags.Concat(settings.DisabledTradeTags))
+                AddUnique(allTradeTags, tag);
+            allTradeTags.Sort(StringComparer.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(preset.SelectedStatModFilter)
+                && (string.Equals(preset.SelectedStatModFilter, AllStatModsFilter, StringComparison.Ordinal)
+                    || statModLabels.ContainsKey(preset.SelectedStatModFilter)))
+                selectedStatModFilter = preset.SelectedStatModFilter;
+            else
+                selectedStatModFilter = AllStatModsFilter;
+            searchText = preset.SearchText ?? string.Empty;
+
+            collapsedStatCategories.Clear();
+            foreach (string name in preset.CollapsedCategoryDefNames ?? new List<string>())
+                if (!string.IsNullOrWhiteSpace(name))
+                    collapsedStatCategories[name] = true;
+
+            collapsedBodyPartMods.Clear();
+            foreach (string key in preset.CollapsedBodyPartModKeys ?? new List<string>())
+                if (!string.IsNullOrWhiteSpace(key))
+                    collapsedBodyPartMods[key] = true;
+
+            statScroll = Vector2.zero;
+            mod.WriteSettings();
+        }
+
+        private void DeleteSelectedStatPreset()
+        {
+            if (string.IsNullOrEmpty(selectedStatPresetName)) return;
+            StatSettingsPreset preset = settings.StatSettingsPresets.FirstOrDefault(item =>
+                string.Equals(item.Name, selectedStatPresetName, StringComparison.OrdinalIgnoreCase));
+            if (preset == null) return;
+
+            settings.StatSettingsPresets.Remove(preset);
+            selectedStatPresetName = string.Empty;
+            mod.WriteSettings();
+        }
+
+        private static List<StatValueSetting> CloneStatSettings(IEnumerable<StatValueSetting> source)
+        {
+            var result = new List<StatValueSetting>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (source == null) return result;
+
+            foreach (StatValueSetting entry in source)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.StatDefName)
+                    || !seen.Add(entry.StatDefName))
+                    continue;
+
+                result.Add(new StatValueSetting(entry.StatDefName, entry.Value)
+                {
+                    Enabled = entry.Enabled
+                });
+            }
+            return result;
+        }
+
+        private static List<string> CloneStrings(IEnumerable<string> source)
+        {
+            return source == null
+                ? new List<string>()
+                : source.Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value.Trim())
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+        }
+
+        private static void MergeStatSettings(
+            List<StatValueSetting> target,
+            IEnumerable<StatValueSetting> presetValues)
+        {
+            if (presetValues == null) return;
+
+            var byName = target.Where(entry => entry != null && !string.IsNullOrWhiteSpace(entry.StatDefName))
+                .GroupBy(entry => entry.StatDefName, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+            foreach (StatValueSetting saved in presetValues)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.StatDefName)) continue;
+                if (!byName.TryGetValue(saved.StatDefName, out StatValueSetting current))
+                {
+                    current = new StatValueSetting(saved.StatDefName, saved.Value);
+                    target.Add(current);
+                    byName.Add(saved.StatDefName, current);
+                }
+                current.Enabled = saved.Enabled;
+                current.Value = saved.Value;
+            }
+        }
+
+        private static void ReplaceStrings(List<string> target, IEnumerable<string> source)
+        {
+            target.Clear();
+            if (source != null) target.AddRange(CloneStrings(source));
         }
 
         private void BuildStatSettingsLookup()
@@ -296,15 +510,19 @@ namespace Lilly.ApparelStatCloner.UI
             Rect headerRect = new Rect(inner.x, headerY, inner.width, 25f);
             float scrollWidth = Mathf.Max(0f, inner.width - 16f);
             const float columnGap = 3f;
-            float columnWidth = Mathf.Max(1f, (scrollWidth - columnGap * 3f) / 4f);
+            // Weighted 6-unit layout: name receives twice its former width (3 units);
+            // Base, Factor and Offset each use one unit of the remaining space.
+            float unitWidth = Mathf.Max(1f, (scrollWidth - columnGap * 3f) / 6f);
+            float nameColumnWidth = unitWidth * 3f;
+            float valueColumnWidth = unitWidth;
 
-            Widgets.Label(new Rect(headerRect.x, headerRect.y, columnWidth, headerRect.height), "② 항목명");
-            Widgets.Label(new Rect(headerRect.x + columnWidth + columnGap, headerRect.y,
-                columnWidth, headerRect.height), "③ Base");
-            Widgets.Label(new Rect(headerRect.x + (columnWidth + columnGap) * 2f, headerRect.y,
-                columnWidth, headerRect.height), "④ Factor");
-            Widgets.Label(new Rect(headerRect.x + (columnWidth + columnGap) * 3f, headerRect.y,
-                columnWidth, headerRect.height), "⑤ Offset");
+            Widgets.Label(new Rect(headerRect.x, headerRect.y, nameColumnWidth, headerRect.height), "② 항목명");
+            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap, headerRect.y,
+                valueColumnWidth, headerRect.height), "③ Base");
+            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap + valueColumnWidth + columnGap,
+                headerRect.y, valueColumnWidth, headerRect.height), "④ Factor");
+            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap + (valueColumnWidth + columnGap) * 2f,
+                headerRect.y, valueColumnWidth, headerRect.height), "⑤ Offset");
 
             Rect scrollRect = new Rect(inner.x, headerY + 25f, inner.width, inner.height - 49f);
             List<StatDisplayRow> displayRows = BuildStatDisplayRows(visibleStatNames);
@@ -348,7 +566,7 @@ namespace Lilly.ApparelStatCloner.UI
                     }
                     else
                     {
-                        DrawStatRow(row.StatDefName, rowY, columnWidth, columnGap);
+                        DrawStatRow(row.StatDefName, rowY, nameColumnWidth, valueColumnWidth, columnGap);
                     }
                 }
 
@@ -411,13 +629,18 @@ namespace Lilly.ApparelStatCloner.UI
             return string.Compare(left, right, StringComparison.Ordinal);
         }
 
-        private void DrawStatRow(string statDefName, float rowY, float columnWidth, float columnGap)
+        private void DrawStatRow(
+            string statDefName,
+            float rowY,
+            float nameColumnWidth,
+            float valueColumnWidth,
+            float columnGap)
         {
             StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
             string translatedName = stat?.LabelCap.ToString() ?? statDefName;
             string description = stat?.description ?? "이 StatDef는 현재 로드된 DefDatabase에서 찾을 수 없습니다.";
 
-            Rect nameRect = new Rect(0f, rowY, columnWidth, RowHeight);
+            Rect nameRect = new Rect(0f, rowY, nameColumnWidth, RowHeight);
             GameFont previousFont = Text.Font;
             Text.Font = GameFont.Tiny;
             Widgets.Label(nameRect, translatedName + "\n[" + statDefName + "]");
@@ -426,14 +649,14 @@ namespace Lilly.ApparelStatCloner.UI
                 "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
                 + "\n\n" + description);
 
-            float cellX = columnWidth + columnGap;
-            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+            float cellX = nameColumnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, valueColumnWidth, RowHeight),
                 baseSettingsByName[statDefName], "Base", "Base (기본값)");
-            cellX += columnWidth + columnGap;
-            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+            cellX += valueColumnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, valueColumnWidth, RowHeight),
                 factorSettingsByName[statDefName], "Factor", "Factor (배율)");
-            cellX += columnWidth + columnGap;
-            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+            cellX += valueColumnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, valueColumnWidth, RowHeight),
                 offsetSettingsByName[statDefName], "Offset", "Offset (가산)");
         }
 
@@ -599,36 +822,118 @@ namespace Lilly.ApparelStatCloner.UI
                 SetBodyPartGroupsEnabled(false);
 
             Rect scrollRect = new Rect(inner.x, buttonY + 27f, inner.width, inner.height - 52f);
-            float contentHeight = allBodyPartGroups.Count * 23f;
-            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+            List<BodyPartDisplayRow> rows = BuildBodyPartDisplayRows();
+            float contentHeight = rows.Sum(row => row.Height);
+            float viewWidth = Mathf.Max(0f, scrollRect.width - 16f);
+            Rect viewRect = new Rect(0f, 0f, viewWidth,
                 Mathf.Max(scrollRect.height, contentHeight));
 
             Widgets.BeginScrollView(scrollRect, ref bodyPartScroll, viewRect);
-            int firstVisible = Mathf.Clamp(Mathf.FloorToInt(bodyPartScroll.y / 23f), 0, allBodyPartGroups.Count);
-            int lastVisible = Mathf.Clamp(
-                Mathf.CeilToInt((bodyPartScroll.y + scrollRect.height) / 23f) + 1,
-                firstVisible,
-                allBodyPartGroups.Count);
+            float visibleTop = bodyPartScroll.y;
+            float visibleBottom = bodyPartScroll.y + scrollRect.height;
+            float rowY = 0f;
 
-            for (int i = firstVisible; i < lastVisible; i++)
+            foreach (BodyPartDisplayRow row in rows)
             {
-                BodyPartGroupDef group = allBodyPartGroups[i];
-                bool enabled = settings.BodyPartGroupNames.Contains(group.defName);
-                Rect rowRect = new Rect(0f, i * 23f, viewRect.width, 23f);
-                string label = (group.label ?? group.defName) + " [" + group.defName + "]";
-                Widgets.CheckboxLabeled(rowRect, label, ref enabled);
-                if (enabled)
+                float rowBottom = rowY + row.Height;
+                if (rowBottom >= visibleTop && rowY <= visibleBottom)
                 {
-                    AddUnique(settings.BodyPartGroupNames, group.defName);
-                    settings.DisabledBodyPartGroupNames.Remove(group.defName);
+                    Rect rowRect = new Rect(0f, rowY, viewWidth, row.Height);
+                    if (row.IsHeader)
+                    {
+                        bool collapsed = collapsedBodyPartMods.TryGetValue(row.ModKey, out bool savedCollapsed)
+                            && savedCollapsed;
+                        if (Widgets.ButtonText(rowRect,
+                            (collapsed ? "▶ " : "▼ ") + row.ModLabel + " (" + row.Count + ")"))
+                            collapsedBodyPartMods[row.ModKey] = !collapsed;
+
+                        TooltipHandler.TipRegion(rowRect,
+                            "출처 모드: " + row.ModLabel
+                            + "\nPackageId: " + row.ModKey
+                            + "\n항목 수: " + row.Count
+                            + "\n클릭하여 이 모드의 항목을 접거나 펼칩니다.");
+                    }
+                    else
+                    {
+                        BodyPartGroupDef group = row.Group;
+                        bool enabled = settings.BodyPartGroupNames.Contains(group.defName);
+                        Widgets.CheckboxLabeled(rowRect,
+                            (group.label ?? group.defName) + " [" + group.defName + "]", ref enabled);
+                        if (enabled)
+                        {
+                            AddUnique(settings.BodyPartGroupNames, group.defName);
+                            settings.DisabledBodyPartGroupNames.Remove(group.defName);
+                        }
+                        else
+                        {
+                            settings.BodyPartGroupNames.Remove(group.defName);
+                            AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
+                        }
+                        TooltipHandler.TipRegion(rowRect,
+                            "DefName: " + group.defName
+                            + "\n출처 모드: " + row.ModLabel
+                            + "\nPackageId: " + row.ModKey);
+                    }
                 }
-                else
-                {
-                    settings.BodyPartGroupNames.Remove(group.defName);
-                    AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
-                }
+                rowY = rowBottom;
             }
             Widgets.EndScrollView();
+        }
+
+        private List<BodyPartDisplayRow> BuildBodyPartDisplayRows()
+        {
+            var rows = new List<BodyPartDisplayRow>();
+            foreach (BodyPartModGroup group in bodyPartModGroups)
+            {
+                rows.Add(BodyPartDisplayRow.ForHeader(group));
+                bool collapsed = collapsedBodyPartMods.TryGetValue(group.PackageId, out bool savedCollapsed)
+                    && savedCollapsed;
+                if (collapsed) continue;
+
+                foreach (BodyPartGroupDef bodyPart in group.Groups)
+                    rows.Add(BodyPartDisplayRow.ForGroup(bodyPart, group.PackageId, group.Label));
+            }
+            return rows;
+        }
+
+        private static List<BodyPartModGroup> BuildBodyPartModGroups(List<BodyPartGroupDef> source)
+        {
+            var groups = source
+                .GroupBy(GetBodyPartModKey, StringComparer.Ordinal)
+                .Select(group =>
+                {
+                    BodyPartGroupDef first = group.First();
+                    ModContentPack sourceMod = first.modContentPack;
+                    string label = string.IsNullOrWhiteSpace(sourceMod?.Name)
+                        ? (group.Key == "Ludeon.Core" ? "Core" : group.Key)
+                        : sourceMod.Name;
+                    List<BodyPartGroupDef> items = group
+                        .OrderBy(item => item.label ?? item.defName, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(item => item.defName, StringComparer.Ordinal)
+                        .ToList();
+                    return new BodyPartModGroup(group.Key, label, items);
+                })
+                .ToList();
+
+            var duplicateLabels = groups
+                .GroupBy(group => group.Label, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+            foreach (BodyPartModGroup group in groups)
+                if (duplicateLabels[group.Label] > 1)
+                    group.Label += " [" + group.PackageId + "]";
+
+            return groups
+                .OrderBy(group => group.Label, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.PackageId, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        private static string GetBodyPartModKey(BodyPartGroupDef group)
+        {
+            string packageId = group?.modContentPack?.PackageId;
+            if (!string.IsNullOrWhiteSpace(packageId)) return packageId;
+            string sourceName = group?.modContentPack?.Name;
+            return string.IsNullOrWhiteSpace(sourceName) ? "Ludeon.Core" : sourceName;
         }
 
         private void SetBodyPartGroupsEnabled(bool enabled)
@@ -654,6 +959,58 @@ namespace Lilly.ApparelStatCloner.UI
             string trimmed = value.Trim();
             if (!list.Contains(trimmed))
                 list.Add(trimmed);
+        }
+
+
+        private sealed class BodyPartModGroup
+        {
+            public readonly string PackageId;
+            public string Label;
+            public readonly List<BodyPartGroupDef> Groups;
+
+            public BodyPartModGroup(string packageId, string label, List<BodyPartGroupDef> groups)
+            {
+                PackageId = packageId;
+                Label = label;
+                Groups = groups;
+            }
+        }
+
+        private sealed class BodyPartDisplayRow
+        {
+            public readonly bool IsHeader;
+            public readonly string ModKey;
+            public readonly string ModLabel;
+            public readonly int Count;
+            public readonly BodyPartGroupDef Group;
+            public readonly float Height;
+
+            private BodyPartDisplayRow(BodyPartModGroup group)
+            {
+                IsHeader = true;
+                ModKey = group.PackageId;
+                ModLabel = group.Label;
+                Count = group.Groups.Count;
+                Height = BodyPartModHeaderHeight;
+            }
+
+            private BodyPartDisplayRow(BodyPartGroupDef group, string modKey, string modLabel)
+            {
+                Group = group;
+                ModKey = modKey;
+                ModLabel = modLabel;
+                Height = 23f;
+            }
+
+            public static BodyPartDisplayRow ForHeader(BodyPartModGroup group)
+            {
+                return new BodyPartDisplayRow(group);
+            }
+
+            public static BodyPartDisplayRow ForGroup(BodyPartGroupDef group, string modKey, string modLabel)
+            {
+                return new BodyPartDisplayRow(group, modKey, modLabel);
+            }
         }
 
         private string GetStatModKey(string statDefName)
