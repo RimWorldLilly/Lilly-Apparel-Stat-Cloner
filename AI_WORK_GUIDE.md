@@ -74,7 +74,7 @@
 - 오른쪽 Apparel Tags / Trade Tags / Covered Body Parts는 각각 1칸 너비의 독립 패널 및 스크롤 영역이다. Apparel Tags는 문자열 추가/수정/삭제, Trade Tags와 Body Parts는 체크 목록 및 전체 선택/전체 해제를 제공한다. Covered Body Parts는 `BodyPartGroupDef.modContentPack`의 PackageId 기준 모드 헤더로 그룹화하고 접기/펼치기를 지원한다. 제작 비용은 모드 옵션에서 관리한다.
 - 스탯 프리셋은 Base/Factor/Offset, ApparelTags, TradeTags/DisabledTradeTags, BodyPartGroupNames/DisabledBodyPartGroupNames, 선택 모드·검색 및 접힌 분류/모드 그룹 상태를 저장한다.
 - Stat Bases는 `StatBaseSettings`에 StatDef별 Enabled/Value를 저장한다. 활성화된 항목만 복제 ThingDef의 `statBases`에서 기존 StatModifier 값을 교체하거나 새 항목으로 추가한다. 비활성 항목은 원본 `statBases` 값을 유지한다. 원본 Def는 변경하지 않는다.
-- 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
+- 스탯 항목명은 번역 표시 이름만 한 줄로 표시하고, StatDefName과 설명은 툴팁에 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
 - 통합 StatDef 목록 검색은 표시 이름, DefName, 설명을 대상으로 하며 선택 모드와 AND로 결합한다.
 - StatDef는 통합 목록에 한 번만 나타낸다. Base/Factor/Offset 설정 객체는 StatDefName으로 연결하며, UI에서 세 설정값과 활성 상태를 한 행에 나란히 표시한다.
