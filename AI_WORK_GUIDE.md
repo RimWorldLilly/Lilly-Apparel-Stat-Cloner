@@ -90,6 +90,7 @@
 - StatSettingsWindow의 Trade Tags와 Covered Body Parts 체크 목록에는 각 목록별 `전체 선택` / `전체 해제` 버튼을 둔다. Apparel Tags는 수동 입력 태그 목록이므로 개별 추가/삭제 UI를 유지한다.
 - Covered Body Parts는 Def.modContentPack의 PackageId 기준으로 모드별 접이식 헤더를 표시한다. 전체 선택/해제는 접힌 그룹을 포함한 전체 BodyPartGroupDef에 적용한다.
 - StatSettingsPresets는 Base/Factor/Offset, 세 태그 설정, 모드 검색 및 접힌 StatCategoryDef/BodyPartGroup 모드 헤더 상태를 저장한다.
+- CategoryStatSettingsPresets는 StatCategoryDef별 Base/Factor/Offset 설정만 독립 저장한다. 카테고리 헤더 오른쪽 초기화는 해당 category의 StatDef만 대상으로 Base=0, Factor=1, Offset=0, 모두 비활성으로 복구한다. 카테고리 프리셋 이름은 StatSettingsWindow 상단 statPresetName 입력을 공유하되 데이터는 전체 스탯 프리셋과 분리한다.
 
 ## 주요 파일
 
@@ -111,6 +112,7 @@
 | Source/UI/StatSettingsWindow.cs | 모드 목록 + 단일 StatDef 테이블(Base/Factor/Offset) + 3개 태그 패널을 1:4:1:1:1 비율로 표시 |
 | Source/UI/RecipeWorkTableSettingsWindow.cs | 레시피 제작대 모드, 제작대 선택 및 전용 프리셋 서브창 |
 | Source/Settings/StatSettingsPreset.cs | 스탯/태그 및 분류 접힘 상태 프리셋 |
+| Source/Settings/CategoryStatSettingsPreset.cs | StatCategoryDef별 Base/Factor/Offset 프리셋 |
 | Source/Settings/RecipeWorkTablePreset.cs | 레시피 모드 및 제작대 선택 목록 프리셋 |
 
 ## 구현상 중요한 점

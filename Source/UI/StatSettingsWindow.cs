@@ -166,7 +166,8 @@ namespace Lilly.ApparelStatCloner.UI
             float menuWidth = Mathf.Min(185f, content.width * 0.2f);
             Rect nameRect = new Rect(content.x, y, nameWidth, 25f);
             statPresetName = Widgets.TextField(nameRect, statPresetName);
-            TooltipHandler.TipRegion(nameRect, "현재 스탯 및 태그 설정을 저장할 프리셋 이름");
+            TooltipHandler.TipRegion(nameRect,
+                "전체 스탯 프리셋 이름입니다. 카테고리 헤더의 프리셋 저장에도 이 이름을 사용합니다.");
 
             Rect saveRect = new Rect(nameRect.xMax + gap, y, 55f, 25f);
             if (Widgets.ButtonText(saveRect, "저장")) SaveStatSettingsPreset();
@@ -548,13 +549,29 @@ namespace Lilly.ApparelStatCloner.UI
                     {
                         bool collapsed = collapsedStatCategories.TryGetValue(row.CategoryKey, out bool savedCollapsed)
                             && savedCollapsed;
-                        Rect categoryRect = new Rect(0f, rowY, scrollWidth, row.Height);
+                        const float actionGap = 3f;
+                        const float resetWidth = 54f;
+                        const float presetWidth = 58f;
+                        Rect categoryRect = new Rect(0f, rowY,
+                            Mathf.Max(40f, scrollWidth - resetWidth - presetWidth - actionGap * 2f), row.Height);
                         string marker = collapsed ? "▶ " : "▼ ";
                         if (Widgets.ButtonText(categoryRect,
                             marker + row.CategoryLabel + " (" + row.Count + ")"))
                         {
                             collapsedStatCategories[row.CategoryKey] = !collapsed;
                         }
+
+                        Rect resetRect = new Rect(categoryRect.xMax + actionGap, rowY, resetWidth, row.Height);
+                        if (Widgets.ButtonText(resetRect, "초기화"))
+                            ResetStatCategory(row.CategoryKey, row.CategoryLabel);
+                        TooltipHandler.TipRegion(resetRect,
+                            row.CategoryLabel + " 분류의 Base / Factor / Offset을 기본값으로 초기화합니다.\n다른 분류에는 영향을 주지 않습니다.");
+
+                        Rect presetRect = new Rect(resetRect.xMax + actionGap, rowY, presetWidth, row.Height);
+                        if (Widgets.ButtonText(presetRect, "프리셋"))
+                            OpenCategoryPresetMenu(row.CategoryKey, row.CategoryLabel);
+                        TooltipHandler.TipRegion(presetRect,
+                            row.CategoryLabel + " 분류만 별도로 저장·불러오기·삭제합니다.\n위쪽 프리셋 이름 입력란을 사용합니다.");
 
                         string categoryName = string.IsNullOrEmpty(row.CategoryDefName)
                             ? "없음 (미분류)"
@@ -627,6 +644,177 @@ namespace Lilly.ApparelStatCloner.UI
             int defNameCompare = string.Compare(left, right, StringComparison.OrdinalIgnoreCase);
             if (defNameCompare != 0) return defNameCompare;
             return string.Compare(left, right, StringComparison.Ordinal);
+        }
+
+        private List<string> GetStatNamesForCategory(string categoryKey)
+        {
+            return allStatDefNames.Where(statDefName =>
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+                string key = stat?.category?.defName ?? UnclassifiedStatCategoryKey;
+                return string.Equals(key, categoryKey, StringComparison.Ordinal);
+            }).ToList();
+        }
+
+        private void ResetStatCategory(string categoryKey, string categoryLabel)
+        {
+            List<string> names = GetStatNamesForCategory(categoryKey);
+            foreach (string statDefName in names)
+            {
+                if (baseSettingsByName.TryGetValue(statDefName, out StatValueSetting baseEntry))
+                {
+                    baseEntry.Enabled = false;
+                    baseEntry.Value = 0f;
+                }
+                if (factorSettingsByName.TryGetValue(statDefName, out StatValueSetting factorEntry))
+                {
+                    factorEntry.Enabled = false;
+                    factorEntry.Value = 1f;
+                }
+                if (offsetSettingsByName.TryGetValue(statDefName, out StatValueSetting offsetEntry))
+                {
+                    offsetEntry.Enabled = false;
+                    offsetEntry.Value = 0f;
+                }
+
+                numericBuffers.Remove("Base:" + statDefName);
+                numericBuffers.Remove("Factor:" + statDefName);
+                numericBuffers.Remove("Offset:" + statDefName);
+            }
+
+            mod.WriteSettings();
+            Messages.Message(categoryLabel + " 카테고리의 스탯 " + names.Count + "개를 초기화했습니다.",
+                MessageTypeDefOf.TaskCompletion, false);
+        }
+
+        private void OpenCategoryPresetMenu(string categoryKey, string categoryLabel)
+        {
+            var options = new List<FloatMenuOption>
+            {
+                new FloatMenuOption("현재 이름으로 이 카테고리 저장", () =>
+                    SaveCategoryPreset(categoryKey, categoryLabel)),
+                new FloatMenuOption("카테고리 프리셋 불러오기", () =>
+                    OpenCategoryPresetLoadMenu(categoryKey, categoryLabel)),
+                new FloatMenuOption("카테고리 프리셋 삭제", () =>
+                    OpenCategoryPresetDeleteMenu(categoryKey, categoryLabel))
+            };
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void SaveCategoryPreset(string categoryKey, string categoryLabel)
+        {
+            string name = (statPresetName ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                Messages.Message("상단의 스탯 프리셋 이름 입력란에 이름을 입력하세요.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            CategoryStatSettingsPreset preset = settings.CategoryStatSettingsPresets.FirstOrDefault(item =>
+                string.Equals(item.CategoryKey, categoryKey, StringComparison.Ordinal)
+                && string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (preset == null)
+            {
+                preset = new CategoryStatSettingsPreset();
+                settings.CategoryStatSettingsPresets.Add(preset);
+            }
+
+            List<string> names = GetStatNamesForCategory(categoryKey);
+            var nameSet = new HashSet<string>(names, StringComparer.Ordinal);
+            preset.Name = name;
+            preset.CategoryKey = categoryKey;
+            preset.CategoryLabel = categoryLabel;
+            preset.StatBaseSettings = CloneStatSettings(settings.StatBaseSettings.Where(item =>
+                item != null && nameSet.Contains(item.StatDefName)));
+            preset.StatFactorSettings = CloneStatSettings(settings.StatFactorSettings.Where(item =>
+                item != null && nameSet.Contains(item.StatDefName)));
+            preset.StatOffsetSettings = CloneStatSettings(settings.StatOffsetSettings.Where(item =>
+                item != null && nameSet.Contains(item.StatDefName)));
+
+            mod.WriteSettings();
+            Messages.Message(categoryLabel + " 카테고리 프리셋을 저장했습니다: " + name,
+                MessageTypeDefOf.TaskCompletion, false);
+        }
+
+        private void OpenCategoryPresetLoadMenu(string categoryKey, string categoryLabel)
+        {
+            List<CategoryStatSettingsPreset> presets = settings.CategoryStatSettingsPresets
+                .Where(item => string.Equals(item.CategoryKey, categoryKey, StringComparison.Ordinal))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (presets.Count == 0)
+            {
+                Messages.Message(categoryLabel + " 카테고리에 저장된 프리셋이 없습니다.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var options = presets.Select(item => new FloatMenuOption(item.Name, () =>
+            {
+                ApplyCategoryPreset(item);
+                statPresetName = item.Name;
+            })).ToList();
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void ApplyCategoryPreset(CategoryStatSettingsPreset preset)
+        {
+            if (preset == null) return;
+            ApplyCategoryPresetSettings(settings.StatBaseSettings, preset.StatBaseSettings, baseSettingsByName);
+            ApplyCategoryPresetSettings(settings.StatFactorSettings, preset.StatFactorSettings, factorSettingsByName);
+            ApplyCategoryPresetSettings(settings.StatOffsetSettings, preset.StatOffsetSettings, offsetSettingsByName);
+
+            foreach (StatValueSetting item in preset.StatBaseSettings
+                .Concat(preset.StatFactorSettings).Concat(preset.StatOffsetSettings))
+            {
+                if (item == null || string.IsNullOrWhiteSpace(item.StatDefName)) continue;
+                numericBuffers.Remove("Base:" + item.StatDefName);
+                numericBuffers.Remove("Factor:" + item.StatDefName);
+                numericBuffers.Remove("Offset:" + item.StatDefName);
+            }
+
+            mod.WriteSettings();
+            Messages.Message(preset.CategoryLabel + " 카테고리 프리셋을 불러왔습니다: " + preset.Name,
+                MessageTypeDefOf.TaskCompletion, false);
+        }
+
+        private static void ApplyCategoryPresetSettings(
+            List<StatValueSetting> target,
+            IEnumerable<StatValueSetting> savedValues,
+            Dictionary<string, StatValueSetting> lookup)
+        {
+            if (savedValues == null) return;
+            foreach (StatValueSetting saved in savedValues)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.StatDefName)) continue;
+                if (!lookup.TryGetValue(saved.StatDefName, out StatValueSetting current)) continue;
+                current.Enabled = saved.Enabled;
+                current.Value = saved.Value;
+            }
+        }
+
+        private void OpenCategoryPresetDeleteMenu(string categoryKey, string categoryLabel)
+        {
+            List<CategoryStatSettingsPreset> presets = settings.CategoryStatSettingsPresets
+                .Where(item => string.Equals(item.CategoryKey, categoryKey, StringComparison.Ordinal))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (presets.Count == 0)
+            {
+                Messages.Message(categoryLabel + " 카테고리에 삭제할 프리셋이 없습니다.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var options = presets.Select(item => new FloatMenuOption(item.Name, () =>
+            {
+                settings.CategoryStatSettingsPresets.Remove(item);
+                mod.WriteSettings();
+                Messages.Message("카테고리 프리셋을 삭제했습니다: " + item.Name,
+                    MessageTypeDefOf.TaskCompletion, false);
+            })).ToList();
+            Find.WindowStack.Add(new FloatMenu(options));
         }
 
         private void DrawStatRow(
