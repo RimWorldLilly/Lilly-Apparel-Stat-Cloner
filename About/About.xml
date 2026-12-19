@@ -19,5 +19,5 @@
     <li>brrainz.harmony</li>
   </loadAfter>
   <description>선택한 의류 ThingDef만 복제하고 스탯 및 의류 속성을 적용합니다. 원본 Def는 변경하지 않습니다.</description>
-  <modVersion IgnoreIfNoMatchingField="True">1.10.34</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.11.35</modVersion>
 </ModMetaData>

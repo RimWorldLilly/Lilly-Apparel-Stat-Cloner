@@ -1,3 +1,9 @@
+v1.11.35
+- [추가] StatDef.category와 실제 StatCategoryDef 기준으로 통합 스탯 목록을 자동 분류
+- [추가] 분류 헤더 접기/펼치기 및 displayOrder 기반 정렬 지원
+- [개선] 모드 필터와 검색 결과에 맞춰 분류별 StatDef 개수를 다시 계산하고 화면에 보이는 행만 렌더링
+- [개선] 모드/DLC가 추가한 StatCategoryDef도 자동 인식하고 category가 없는 항목은 미분류로 표시
+
 v1.10.34
 - [개편] Stat Bases / Factor / Offset를 하나의 StatDef 목록에 통합해 각 항목을 한 번만 표시
 - [개편] 전체 화면을 모드 목록 1칸, 통합 스탯 설정 4칸, Apparel Tags / Trade Tags / Body Parts 각 1칸으로 재배치

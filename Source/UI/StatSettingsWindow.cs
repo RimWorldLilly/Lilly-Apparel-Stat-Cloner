@@ -18,7 +18,9 @@ namespace Lilly.ApparelStatCloner.UI
     {
         private const float PaneGap = 6f;
         private const float RowHeight = 34f;
+        private const float CategoryHeaderHeight = 27f;
         private const string AllStatModsFilter = "__ALL_STAT_MODS__";
+        private const string UnclassifiedStatCategoryKey = "__UNCLASSIFIED_STAT_CATEGORY__";
 
         private readonly LillyApparelStatClonerMod mod;
         private readonly ApparelClonerSettings settings;
@@ -51,6 +53,9 @@ namespace Lilly.ApparelStatCloner.UI
         private Vector2 apparelTagScroll;
         private Vector2 tradeTagScroll;
         private Vector2 bodyPartScroll;
+
+        private readonly Dictionary<string, bool> collapsedStatCategories =
+            new Dictionary<string, bool>(StringComparer.Ordinal);
 
         private readonly Dictionary<string, string> numericBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
@@ -285,7 +290,7 @@ namespace Lilly.ApparelStatCloner.UI
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(6f);
             Widgets.Label(new Rect(inner.x, inner.y, inner.width, 23f),
-                "스탯 설정 — StatDef 중복 없이 한 번 표시");
+                "스탯 설정 — StatCategoryDef 분류");
 
             float headerY = inner.y + 24f;
             Rect headerRect = new Rect(inner.x, headerY, inner.width, 25f);
@@ -302,45 +307,134 @@ namespace Lilly.ApparelStatCloner.UI
                 columnWidth, headerRect.height), "⑤ Offset");
 
             Rect scrollRect = new Rect(inner.x, headerY + 25f, inner.width, inner.height - 49f);
-            float contentHeight = visibleStatNames.Count * RowHeight;
+            List<StatDisplayRow> displayRows = BuildStatDisplayRows(visibleStatNames);
+            float contentHeight = 0f;
+            foreach (StatDisplayRow row in displayRows)
+                contentHeight += row.Height;
+
             Rect viewRect = new Rect(0f, 0f, scrollWidth,
                 Mathf.Max(scrollRect.height, contentHeight));
 
             Widgets.BeginScrollView(scrollRect, ref statScroll, viewRect);
-            int firstVisible = Mathf.Clamp(Mathf.FloorToInt(statScroll.y / RowHeight), 0, visibleStatNames.Count);
-            int lastVisible = Mathf.Clamp(
-                Mathf.CeilToInt((statScroll.y + scrollRect.height) / RowHeight) + 1,
-                firstVisible,
-                visibleStatNames.Count);
+            float visibleTop = statScroll.y;
+            float visibleBottom = statScroll.y + scrollRect.height;
+            float rowY = 0f;
 
-            for (int i = firstVisible; i < lastVisible; i++)
+            // Category headers and StatDef rows share one virtualized scroll list.
+            foreach (StatDisplayRow row in displayRows)
             {
-                string statDefName = visibleStatNames[i];
-                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
-                string translatedName = stat?.LabelCap.ToString() ?? statDefName;
-                string description = stat?.description ?? "이 StatDef는 현재 로드된 DefDatabase에서 찾을 수 없습니다.";
-                float rowY = i * RowHeight;
+                float rowBottom = rowY + row.Height;
+                if (rowBottom >= visibleTop && rowY <= visibleBottom)
+                {
+                    if (row.IsCategoryHeader)
+                    {
+                        bool collapsed = collapsedStatCategories.TryGetValue(row.CategoryKey, out bool savedCollapsed)
+                            && savedCollapsed;
+                        Rect categoryRect = new Rect(0f, rowY, scrollWidth, row.Height);
+                        string marker = collapsed ? "▶ " : "▼ ";
+                        if (Widgets.ButtonText(categoryRect,
+                            marker + row.CategoryLabel + " (" + row.Count + ")"))
+                        {
+                            collapsedStatCategories[row.CategoryKey] = !collapsed;
+                        }
 
-                Rect nameRect = new Rect(0f, rowY, columnWidth, RowHeight);
-                GameFont previousFont = Text.Font;
-                Text.Font = GameFont.Tiny;
-                Widgets.Label(nameRect, translatedName + "\n[" + statDefName + "]");
-                Text.Font = previousFont;
-                TooltipHandler.TipRegion(nameRect,
-                    "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
-                    + "\n\n" + description);
+                        string categoryName = string.IsNullOrEmpty(row.CategoryDefName)
+                            ? "없음 (미분류)"
+                            : row.CategoryDefName;
+                        TooltipHandler.TipRegion(categoryRect,
+                            "StatCategoryDef: " + categoryName
+                            + "\n표시된 StatDef: " + row.Count
+                            + "\n클릭하여 이 분류를 접거나 펼칩니다.");
+                    }
+                    else
+                    {
+                        DrawStatRow(row.StatDefName, rowY, columnWidth, columnGap);
+                    }
+                }
 
-                float cellX = columnWidth + columnGap;
-                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
-                    baseSettingsByName[statDefName], "Base", "Base (기본값)");
-                cellX += columnWidth + columnGap;
-                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
-                    factorSettingsByName[statDefName], "Factor", "Factor (배율)");
-                cellX += columnWidth + columnGap;
-                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
-                    offsetSettingsByName[statDefName], "Offset", "Offset (가산)");
+                rowY = rowBottom;
             }
             Widgets.EndScrollView();
+        }
+
+        private List<StatDisplayRow> BuildStatDisplayRows(List<string> visibleStatNames)
+        {
+            var groups = new Dictionary<string, StatCategoryGroup>(StringComparer.Ordinal);
+            foreach (string statDefName in visibleStatNames)
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+                StatCategoryDef category = stat?.category;
+                string key = category?.defName ?? UnclassifiedStatCategoryKey;
+
+                if (!groups.TryGetValue(key, out StatCategoryGroup group))
+                {
+                    group = new StatCategoryGroup(category);
+                    groups.Add(key, group);
+                }
+
+                group.StatDefNames.Add(statDefName);
+            }
+
+            var rows = new List<StatDisplayRow>();
+            foreach (StatCategoryGroup group in groups.Values
+                .OrderBy(item => item.DisplayOrder)
+                .ThenBy(item => item.Label, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Key, StringComparer.Ordinal))
+            {
+                group.StatDefNames.Sort(CompareStatDefNames);
+                rows.Add(StatDisplayRow.ForCategory(group));
+
+                bool collapsed = collapsedStatCategories.TryGetValue(group.Key, out bool savedCollapsed)
+                    && savedCollapsed;
+                if (collapsed)
+                    continue;
+
+                foreach (string statDefName in group.StatDefNames)
+                    rows.Add(StatDisplayRow.ForStat(statDefName));
+            }
+
+            return rows;
+        }
+
+        private static int CompareStatDefNames(string left, string right)
+        {
+            StatDef leftStat = DefDatabase<StatDef>.GetNamedSilentFail(left);
+            StatDef rightStat = DefDatabase<StatDef>.GetNamedSilentFail(right);
+            string leftLabel = leftStat?.LabelCap.ToString() ?? left;
+            string rightLabel = rightStat?.LabelCap.ToString() ?? right;
+
+            int labelCompare = string.Compare(leftLabel, rightLabel, StringComparison.OrdinalIgnoreCase);
+            if (labelCompare != 0) return labelCompare;
+
+            int defNameCompare = string.Compare(left, right, StringComparison.OrdinalIgnoreCase);
+            if (defNameCompare != 0) return defNameCompare;
+            return string.Compare(left, right, StringComparison.Ordinal);
+        }
+
+        private void DrawStatRow(string statDefName, float rowY, float columnWidth, float columnGap)
+        {
+            StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+            string translatedName = stat?.LabelCap.ToString() ?? statDefName;
+            string description = stat?.description ?? "이 StatDef는 현재 로드된 DefDatabase에서 찾을 수 없습니다.";
+
+            Rect nameRect = new Rect(0f, rowY, columnWidth, RowHeight);
+            GameFont previousFont = Text.Font;
+            Text.Font = GameFont.Tiny;
+            Widgets.Label(nameRect, translatedName + "\n[" + statDefName + "]");
+            Text.Font = previousFont;
+            TooltipHandler.TipRegion(nameRect,
+                "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
+                + "\n\n" + description);
+
+            float cellX = columnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                baseSettingsByName[statDefName], "Base", "Base (기본값)");
+            cellX += columnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                factorSettingsByName[statDefName], "Factor", "Factor (배율)");
+            cellX += columnWidth + columnGap;
+            DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                offsetSettingsByName[statDefName], "Offset", "Offset (가산)");
         }
 
         private void DrawStatSettingCell(Rect rect, StatValueSetting entry, string settingKey, string settingLabel)
@@ -591,6 +685,63 @@ namespace Lilly.ApparelStatCloner.UI
             return translatedName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || statDefName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private sealed class StatCategoryGroup
+        {
+            public readonly string Key;
+            public readonly string CategoryDefName;
+            public readonly string Label;
+            public readonly int DisplayOrder;
+            public readonly List<string> StatDefNames = new List<string>();
+
+            public StatCategoryGroup(StatCategoryDef category)
+            {
+                Key = category?.defName ?? UnclassifiedStatCategoryKey;
+                CategoryDefName = category?.defName;
+                Label = category == null ? "미분류" : category.LabelCap.ToString();
+                if (string.IsNullOrWhiteSpace(Label))
+                    Label = CategoryDefName ?? "미분류";
+                DisplayOrder = category?.displayOrder ?? int.MaxValue;
+            }
+        }
+
+        private sealed class StatDisplayRow
+        {
+            public readonly bool IsCategoryHeader;
+            public readonly string CategoryKey;
+            public readonly string CategoryDefName;
+            public readonly string CategoryLabel;
+            public readonly string StatDefName;
+            public readonly int Count;
+            public readonly float Height;
+
+            private StatDisplayRow(StatCategoryGroup group)
+            {
+                IsCategoryHeader = true;
+                CategoryKey = group.Key;
+                CategoryDefName = group.CategoryDefName;
+                CategoryLabel = group.Label;
+                Count = group.StatDefNames.Count;
+                Height = CategoryHeaderHeight;
+            }
+
+            private StatDisplayRow(string statDefName)
+            {
+                IsCategoryHeader = false;
+                StatDefName = statDefName;
+                Height = RowHeight;
+            }
+
+            public static StatDisplayRow ForCategory(StatCategoryGroup group)
+            {
+                return new StatDisplayRow(group);
+            }
+
+            public static StatDisplayRow ForStat(string statDefName)
+            {
+                return new StatDisplayRow(statDefName);
+            }
         }
 
         private sealed class StatModFilter

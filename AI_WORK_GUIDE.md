@@ -69,7 +69,8 @@
 - StatDef는 통합 목록에 한 번만 나타낸다. Base/Factor/Offset 설정 객체는 StatDefName으로 연결하며, UI에서 세 설정값과 활성 상태를 한 행에 나란히 표시한다.
 - 모드 목록은 StatDef.modContentPack의 PackageId를 식별자로 사용한다. 전체 모드와 개별 모드 선택을 제공하며 현재 선택은 통합 StatDef 목록 전체에 적용한다. 세 스탯 유형별로 별도 모드 필터를 두지 않는다.
 - 기존에 저장된 각 StatValueSetting 목록 안에서 동일한 StatDefName이 중복된 경우 첫 번째 항목을 보존하고 나머지를 제거한다. 서로 다른 Base/Factor/Offset 목록 간의 값은 합치지 않고 독립 보존한다.
-- 통합 StatDef 목록은 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
+- 통합 StatDef 목록은 먼저 `StatDef.category`가 참조하는 `StatCategoryDef`별로 그룹화한다. 분류 헤더는 `displayOrder`, 표시 이름, DefName 순으로 정렬하고 클릭으로 접기/펼치기를 제공한다. 현재 모드 필터와 검색이 적용된 StatDef만 각 그룹의 개수와 항목에 포함한다. 모드가 추가한 StatCategoryDef도 자동으로 포함하며 category가 없거나 Def를 찾을 수 없는 항목은 `미분류` 그룹에 넣는다. 설정 편집기이므로 `displayAllByDefault` 값과 관계없이 저장된 모든 StatDef를 표시한다.
+- 각 분류 안에서는 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
 - 숫자 입력은 `GUI.SetNextControlName`에 Base/Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 같은 행에서 입력 필드의 키보드 포커스가 섞이지 않도록 유지한다.
 - 활성화된 Base/Factor/Offset 항목 수를 표시한다.
 - Stat Bases/Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
