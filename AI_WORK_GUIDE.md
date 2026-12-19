@@ -68,8 +68,8 @@
 - 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
 - 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
 - 스탯 창은 가로 8등분 비율로 구성한다. 모드 목록 1칸, 통합 스탯 설정 4칸, Apparel Tags 1칸, Trade Tags 1칸, Covered Body Parts 1칸 순서다.
-- 스탯 열의 가로 너비 가중치는 항목명 3, Base 1, Factor 1, Offset 1이다. 기존 항목명 열의 정확히 2배 너비를 확보한다.
-- 통합 스탯 영역은 항목명 / Base / Factor / Offset의 4개 열이다. 각 StatDef를 한 번만 표시하고 Base, Factor, Offset을 같은 행에서 독립 체크박스 + 숫자 입력으로 편집한다. 세 설정의 기존 저장 리스트와 값은 각각 유지한다.
+- 스탯 열의 가로 너비 가중치는 Base 1, Factor 1, Offset 1, 항목명 3이다. 표시 순서는 Base → Factor → Offset → 항목명이며 항목명은 한 줄로 표시한다. 기존 항목명 열의 정확히 2배 너비를 확보한다.
+- 통합 스탯 영역은 Base / Factor / Offset / 항목명의 4개 열이다. 각 StatDef를 한 번만 표시하고 Base, Factor, Offset을 같은 행에서 독립 체크박스 + 숫자 입력으로 편집한다. 항목명은 Offset 오른쪽에 한 줄로 표시하고 DefName과 설명은 툴팁에 둔다. 세 설정의 기존 저장 리스트와 값은 각각 유지한다.
 - 모드 목록의 선택은 통합 스탯 목록 전체에 적용하고, 검색은 표시 이름 / StatDefName / 설명과 AND로 결합한다. StatDef 출처 모드를 세 스탯 열에서 별도로 고르는 UI를 만들지 않는다.
 - 오른쪽 Apparel Tags / Trade Tags / Covered Body Parts는 각각 1칸 너비의 독립 패널 및 스크롤 영역이다. Apparel Tags는 문자열 추가/수정/삭제, Trade Tags와 Body Parts는 체크 목록 및 전체 선택/전체 해제를 제공한다. Covered Body Parts는 `BodyPartGroupDef.modContentPack`의 PackageId 기준 모드 헤더로 그룹화하고 접기/펼치기를 지원한다. 제작 비용은 모드 옵션에서 관리한다.
 - 스탯 프리셋은 Base/Factor/Offset, ApparelTags, TradeTags/DisabledTradeTags, BodyPartGroupNames/DisabledBodyPartGroupNames, 선택 모드·검색 및 접힌 분류/모드 그룹 상태를 저장한다.
@@ -83,7 +83,7 @@
 - 통합 StatDef 목록은 먼저 `StatDef.category`가 참조하는 `StatCategoryDef`별로 그룹화한다. 분류 헤더는 `displayOrder`, 표시 이름, DefName 순으로 정렬하고 클릭으로 접기/펼치기를 제공한다. 현재 모드 필터와 검색이 적용된 StatDef만 각 그룹의 개수와 항목에 포함한다. 모드가 추가한 StatCategoryDef도 자동으로 포함하며 category가 없거나 Def를 찾을 수 없는 항목은 `미분류` 그룹에 넣는다. 설정 편집기이므로 `displayAllByDefault` 값과 관계없이 저장된 모든 StatDef를 표시한다.
 - 각 분류 안에서는 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
 - 숫자 입력은 `GUI.SetNextControlName`에 Base/Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 같은 행에서 입력 필드의 키보드 포커스가 섞이지 않도록 유지한다.
-- 활성화된 Base/Factor/Offset 항목 수를 표시한다.
+- 활성화된 Base/Factor/Offset 항목 수를 표시한다. 각 StatCategoryDef 헤더에는 현재 모드/검색 필터를 통과한 항목 중 Base, Factor, Offset 각각 활성화된 수를 별도로 표시한다.
 - Stat Bases/Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
 - TradeTags는 추가 태그 목록이며 기본값은 빈 목록(전체 미선택)이다. CloneThingDef가 원본 ThingDef.tradeTags를 복사하므로 원본 태그는 유지되고, 사용자가 TradeTags 설정에서 직접 체크한 태그만 추가된다. 기본 설정 초기화에서 모든 발견 태그를 자동으로 선택하거나 새로 발견된 태그를 자동 추가하지 않는다. 이전 버전의 자동 전체 선택 상태만 1회 마이그레이션하며, 기존 사용자 선택/사용자 지정 태그는 가능한 한 보존한다.
 - Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다. 통합 UI는 저장 구조를 바꾸지 않고 각 StatDefName에 해당하는 세 설정 객체를 한 행에 연결해 표시한다.

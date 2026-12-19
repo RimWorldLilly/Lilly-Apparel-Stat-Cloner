@@ -517,13 +517,14 @@ namespace Lilly.ApparelStatCloner.UI
             float nameColumnWidth = unitWidth * 3f;
             float valueColumnWidth = unitWidth;
 
-            Widgets.Label(new Rect(headerRect.x, headerRect.y, nameColumnWidth, headerRect.height), "② 항목명");
-            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap, headerRect.y,
-                valueColumnWidth, headerRect.height), "③ Base");
-            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap + valueColumnWidth + columnGap,
-                headerRect.y, valueColumnWidth, headerRect.height), "④ Factor");
-            Widgets.Label(new Rect(headerRect.x + nameColumnWidth + columnGap + (valueColumnWidth + columnGap) * 2f,
-                headerRect.y, valueColumnWidth, headerRect.height), "⑤ Offset");
+            // Place the stat name after Offset to match the row layout.
+            Widgets.Label(new Rect(headerRect.x, headerRect.y, valueColumnWidth, headerRect.height), "③ Base");
+            Widgets.Label(new Rect(headerRect.x + valueColumnWidth + columnGap, headerRect.y,
+                valueColumnWidth, headerRect.height), "④ Factor");
+            Widgets.Label(new Rect(headerRect.x + (valueColumnWidth + columnGap) * 2f, headerRect.y,
+                valueColumnWidth, headerRect.height), "⑤ Offset");
+            Widgets.Label(new Rect(headerRect.x + (valueColumnWidth + columnGap) * 3f, headerRect.y,
+                nameColumnWidth, headerRect.height), "② 항목명");
 
             Rect scrollRect = new Rect(inner.x, headerY + 25f, inner.width, inner.height - 49f);
             List<StatDisplayRow> displayRows = BuildStatDisplayRows(visibleStatNames);
@@ -555,8 +556,12 @@ namespace Lilly.ApparelStatCloner.UI
                         Rect categoryRect = new Rect(0f, rowY,
                             Mathf.Max(40f, scrollWidth - resetWidth - presetWidth - actionGap * 2f), row.Height);
                         string marker = collapsed ? "▶ " : "▼ ";
+                        string categorySummary = marker + row.CategoryLabel + " (" + row.Count + ")"
+                            + "   Base " + row.BaseEnabledCount
+                            + " / Factor " + row.FactorEnabledCount
+                            + " / Offset " + row.OffsetEnabledCount;
                         if (Widgets.ButtonText(categoryRect,
-                            marker + row.CategoryLabel + " (" + row.Count + ")"))
+                            Text.ClampTextWithEllipsis(categoryRect, categorySummary)))
                         {
                             collapsedStatCategories[row.CategoryKey] = !collapsed;
                         }
@@ -579,6 +584,9 @@ namespace Lilly.ApparelStatCloner.UI
                         TooltipHandler.TipRegion(categoryRect,
                             "StatCategoryDef: " + categoryName
                             + "\n표시된 StatDef: " + row.Count
+                            + "\nBase 활성: " + row.BaseEnabledCount
+                            + "\nFactor 활성: " + row.FactorEnabledCount
+                            + "\nOffset 활성: " + row.OffsetEnabledCount
                             + "\n클릭하여 이 분류를 접거나 펼칩니다.");
                     }
                     else
@@ -608,6 +616,15 @@ namespace Lilly.ApparelStatCloner.UI
                 }
 
                 group.StatDefNames.Add(statDefName);
+                if (baseSettingsByName.TryGetValue(statDefName, out StatValueSetting baseEntry)
+                    && baseEntry.Enabled)
+                    group.BaseEnabledCount++;
+                if (factorSettingsByName.TryGetValue(statDefName, out StatValueSetting factorEntry)
+                    && factorEntry.Enabled)
+                    group.FactorEnabledCount++;
+                if (offsetSettingsByName.TryGetValue(statDefName, out StatValueSetting offsetEntry)
+                    && offsetEntry.Enabled)
+                    group.OffsetEnabledCount++;
             }
 
             var rows = new List<StatDisplayRow>();
@@ -828,16 +845,8 @@ namespace Lilly.ApparelStatCloner.UI
             string translatedName = stat?.LabelCap.ToString() ?? statDefName;
             string description = stat?.description ?? "이 StatDef는 현재 로드된 DefDatabase에서 찾을 수 없습니다.";
 
-            Rect nameRect = new Rect(0f, rowY, nameColumnWidth, RowHeight);
-            GameFont previousFont = Text.Font;
-            Text.Font = GameFont.Tiny;
-            Widgets.Label(nameRect, translatedName + "\n[" + statDefName + "]");
-            Text.Font = previousFont;
-            TooltipHandler.TipRegion(nameRect,
-                "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
-                + "\n\n" + description);
-
-            float cellX = nameColumnWidth + columnGap;
+            // Numeric controls lead the row; the one-line stat label follows Offset.
+            float cellX = 0f;
             DrawStatSettingCell(new Rect(cellX, rowY, valueColumnWidth, RowHeight),
                 baseSettingsByName[statDefName], "Base", "Base (기본값)");
             cellX += valueColumnWidth + columnGap;
@@ -846,6 +855,22 @@ namespace Lilly.ApparelStatCloner.UI
             cellX += valueColumnWidth + columnGap;
             DrawStatSettingCell(new Rect(cellX, rowY, valueColumnWidth, RowHeight),
                 offsetSettingsByName[statDefName], "Offset", "Offset (가산)");
+
+            Rect nameRect = new Rect(cellX + valueColumnWidth + columnGap, rowY,
+                nameColumnWidth, RowHeight);
+            GameFont previousFont = Text.Font;
+            TextAnchor previousAnchor = Text.Anchor;
+            bool previousWordWrap = Text.WordWrap;
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Text.WordWrap = false;
+            Widgets.Label(nameRect, Text.ClampTextWithEllipsis(nameRect, translatedName));
+            Text.WordWrap = previousWordWrap;
+            Text.Anchor = previousAnchor;
+            Text.Font = previousFont;
+            TooltipHandler.TipRegion(nameRect,
+                "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
+                + "\n\n" + description);
         }
 
         private void DrawStatSettingCell(Rect rect, StatValueSetting entry, string settingKey, string settingLabel)
@@ -1239,6 +1264,9 @@ namespace Lilly.ApparelStatCloner.UI
             public readonly string Label;
             public readonly int DisplayOrder;
             public readonly List<string> StatDefNames = new List<string>();
+            public int BaseEnabledCount;
+            public int FactorEnabledCount;
+            public int OffsetEnabledCount;
 
             public StatCategoryGroup(StatCategoryDef category)
             {
@@ -1259,6 +1287,9 @@ namespace Lilly.ApparelStatCloner.UI
             public readonly string CategoryLabel;
             public readonly string StatDefName;
             public readonly int Count;
+            public readonly int BaseEnabledCount;
+            public readonly int FactorEnabledCount;
+            public readonly int OffsetEnabledCount;
             public readonly float Height;
 
             private StatDisplayRow(StatCategoryGroup group)
@@ -1268,6 +1299,9 @@ namespace Lilly.ApparelStatCloner.UI
                 CategoryDefName = group.CategoryDefName;
                 CategoryLabel = group.Label;
                 Count = group.StatDefNames.Count;
+                BaseEnabledCount = group.BaseEnabledCount;
+                FactorEnabledCount = group.FactorEnabledCount;
+                OffsetEnabledCount = group.OffsetEnabledCount;
                 Height = CategoryHeaderHeight;
             }
 
