@@ -18,6 +18,7 @@
 
 - 의류 설정, 스탯 설정, 제작대 설정 버튼을 같은 줄에 나란히 배치한다.
 - 각 서브창 프리셋은 독립적으로 저장한다. 의류는 기존 FilterPresets, 스탯은 StatSettingsPresets, 제작대는 RecipeWorkTablePresets를 사용한다.
+- 메인 옵션창에 전체 설정 프리셋을 제공한다. GlobalSettingsPresets에 현재 선택 의류, DefName/Label 문자열, StatBase/Factor/Offset, Apparel/Trade Tags, Covered Body Parts, 제작 비용, 카테고리 교체 옵션, RecipeUserMode 및 RecipeUserDefNames를 스냅샷으로 저장한다. 개별 서브창 프리셋 컬렉션은 전체 스냅샷에 포함하지 않고 보존한다.
 - 모드 옵션 메인창은 세로 스크롤바 너비 20px를 콘텐츠 너비에서 제외한다. 버튼·라벨·입력칸은 `viewRect.width`를 기준으로 배치해 스크롤바 아래로 겹치지 않게 한다.
 - 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
@@ -97,7 +98,8 @@
 | 경로 | 역할 |
 |---|---|
 | Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 레시피 제작대 및 제작 비용 설정 |
-| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 저장 |
+| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 및 전체 프리셋 목록 저장 |
+| Source/Settings/GlobalSettingsPreset.cs | 메인 옵션과 모든 설정창의 현재 활성 설정을 담는 전체 프리셋 스냅샷 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
 | Source/Settings/StatValueSetting.cs | StatDef별 Stat Bases/Factor/Offset 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |

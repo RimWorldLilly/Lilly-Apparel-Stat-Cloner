@@ -40,6 +40,7 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<StatSettingsPreset> StatSettingsPresets;
         public List<CategoryStatSettingsPreset> CategoryStatSettingsPresets;
         public List<RecipeWorkTablePreset> RecipeWorkTablePresets;
+        public List<GlobalSettingsPreset> GlobalSettingsPresets;
         // Legacy setting retained to migrate saves created before custom material costs.
         private bool legacyUseFixedClothCost = true;
         public bool UseCustomCost = true;
@@ -86,6 +87,7 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref StatSettingsPresets, "statSettingsPresets", LookMode.Deep);
             Scribe_Collections.Look(ref CategoryStatSettingsPresets, "categoryStatSettingsPresets", LookMode.Deep);
             Scribe_Collections.Look(ref RecipeWorkTablePresets, "recipeWorkTablePresets", LookMode.Deep);
+            Scribe_Collections.Look(ref GlobalSettingsPresets, "globalSettingsPresets", LookMode.Deep);
             Scribe_Values.Look(ref legacyUseFixedClothCost, "useFixedClothCost", true);
             Scribe_Values.Look(ref UseCustomCost, "useCustomCost", legacyUseFixedClothCost);
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
@@ -111,6 +113,7 @@ namespace Lilly.ApparelStatCloner.Settings
             StatSettingsPresets ??= new List<StatSettingsPreset>();
             CategoryStatSettingsPresets ??= new List<CategoryStatSettingsPreset>();
             RecipeWorkTablePresets ??= new List<RecipeWorkTablePreset>();
+            GlobalSettingsPresets ??= new List<GlobalSettingsPreset>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
             RecipeUserDefNames ??= new List<string>();
             // Preselect the bundled tailoring bench once; do not override later user choices.
@@ -191,6 +194,7 @@ namespace Lilly.ApparelStatCloner.Settings
             CategoryStatSettingsPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name)
                 || string.IsNullOrWhiteSpace(x.CategoryKey));
             RecipeWorkTablePresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
+            GlobalSettingsPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
         }
 
         private static void EnsureStatEntries(List<StatValueSetting> entries, float defaultValue)

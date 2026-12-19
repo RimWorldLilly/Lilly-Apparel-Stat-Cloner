@@ -20,6 +20,8 @@ namespace Lilly.ApparelStatCloner
         private List<ThingDef> availableCostMaterials;
         private readonly Dictionary<string, string> costCountBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
+        private string globalPresetName = string.Empty;
+        private string selectedGlobalPresetName = string.Empty;
 
         public static LillyApparelStatClonerMod Instance { get; private set; }
         public ApparelClonerSettings Settings { get; }
@@ -49,7 +51,7 @@ namespace Lilly.ApparelStatCloner
             Rect area = inRect.ContractedBy(4f);
             float estimatedHeight = 360f;
             estimatedHeight += 42f;
-            estimatedHeight += 190f;
+            estimatedHeight += 245f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
             // Reserve the vertical scrollbar gutter inside the content width. Widgets use
@@ -72,6 +74,9 @@ namespace Lilly.ApparelStatCloner
             if (Widgets.ButtonText(workTableButtonRect, "제작대 설정"))
                 Find.WindowStack.Add(new RecipeWorkTableSettingsWindow(this));
             y += 36f;
+
+            DrawGlobalPresetControls(viewRect, y);
+            y += 56f;
 
             Widgets.Label(new Rect(0f, y, viewRect.width, 58f),
                 "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다.\n원본 의류는 변경하지 않으며, 이름과 복제 설정은 게임 재시작 후 반영됩니다.\n의류가 아닌 ThingDef는 처리하지 않습니다.");
@@ -202,6 +207,130 @@ namespace Lilly.ApparelStatCloner
             }
 
             Widgets.EndScrollView();
+        }
+
+
+        private void DrawGlobalPresetControls(Rect viewRect, float y)
+        {
+            Widgets.Label(new Rect(0f, y, viewRect.width, 20f), "전체 설정 프리셋");
+            float controlsY = y + 21f;
+            const float gap = 4f;
+            float saveWidth = Mathf.Min(50f, viewRect.width * 0.14f);
+            float deleteWidth = Mathf.Min(42f, viewRect.width * 0.12f);
+            float loadWidth = Mathf.Min(142f, Mathf.Max(76f, viewRect.width * 0.28f));
+            float infoWidth = Mathf.Min(52f, viewRect.width * 0.12f);
+            float nameWidth = Mathf.Max(60f,
+                viewRect.width - saveWidth - loadWidth - deleteWidth - infoWidth - gap * 4f);
+
+            Rect nameRect = new Rect(0f, controlsY, nameWidth, 25f);
+            globalPresetName = Widgets.TextField(nameRect, globalPresetName);
+            TooltipHandler.TipRegion(nameRect,
+                "전체 설정 프리셋 이름입니다. 현재 선택 의류, 이름 접두사/접미사, 제작 비용, "
+                + "스탯, 의류 태그/착용 부위, 레시피 모드와 제작대 선택을 함께 저장합니다.");
+
+            Rect saveRect = new Rect(nameRect.xMax + gap, controlsY, saveWidth, 25f);
+            if (Widgets.ButtonText(saveRect, "저장"))
+                SaveGlobalSettingsPreset();
+
+            Rect loadRect = new Rect(saveRect.xMax + gap, controlsY, loadWidth, 25f);
+            if (Widgets.ButtonText(loadRect, "불러오기"))
+                OpenGlobalSettingsPresetMenu();
+
+            Rect deleteRect = new Rect(loadRect.xMax + gap, controlsY, deleteWidth, 25f);
+            if (Widgets.ButtonText(deleteRect, "삭제"))
+                DeleteGlobalSettingsPreset();
+
+            Rect infoRect = new Rect(deleteRect.xMax + gap, controlsY,
+                Mathf.Max(0f, viewRect.width - deleteRect.xMax - gap), 25f);
+            Widgets.Label(infoRect, Settings.GlobalSettingsPresets.Count + "개");
+            TooltipHandler.TipRegion(infoRect,
+                "저장된 전체 설정 프리셋 수입니다. 개별 창의 프리셋 목록은 전체 프리셋에 포함되지 않으며, "
+                + "전체 프리셋을 불러와도 그대로 유지됩니다.");
+        }
+
+        private void SaveGlobalSettingsPreset()
+        {
+            string name = (globalPresetName ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                Messages.Message("전체 프리셋 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            GlobalSettingsPreset preset = Settings.GlobalSettingsPresets.FirstOrDefault(item =>
+                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (preset == null)
+            {
+                preset = new GlobalSettingsPreset();
+                Settings.GlobalSettingsPresets.Add(preset);
+            }
+
+            preset.CaptureFrom(Settings, name);
+            globalPresetName = name;
+            selectedGlobalPresetName = name;
+            WriteSettings();
+            Messages.Message("전체 설정 프리셋을 저장했습니다: " + name, MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        private void OpenGlobalSettingsPresetMenu()
+        {
+            if (Settings.GlobalSettingsPresets.Count == 0)
+            {
+                Messages.Message("저장된 전체 설정 프리셋이 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            List<FloatMenuOption> options = Settings.GlobalSettingsPresets
+                .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Name))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(item => new FloatMenuOption(item.Name, () => LoadGlobalSettingsPreset(item)))
+                .ToList();
+
+            if (options.Count == 0)
+            {
+                Messages.Message("불러올 수 있는 전체 설정 프리셋이 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void LoadGlobalSettingsPreset(GlobalSettingsPreset preset)
+        {
+            if (preset == null) return;
+
+            Settings.EnsureDefaults();
+            preset.ApplyTo(Settings);
+            Settings.EnsureDefaults();
+            costCountBuffers.Clear();
+
+            globalPresetName = preset.Name;
+            selectedGlobalPresetName = preset.Name;
+            WriteSettings();
+
+            Messages.Message(
+                "전체 설정 프리셋을 불러왔습니다: " + preset.Name
+                + " 복제 의류 Def 변경 사항은 게임 재시작 후 반영됩니다.",
+                MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        private void DeleteGlobalSettingsPreset()
+        {
+            if (string.IsNullOrWhiteSpace(selectedGlobalPresetName)) return;
+
+            GlobalSettingsPreset preset = Settings.GlobalSettingsPresets.FirstOrDefault(item =>
+                string.Equals(item.Name, selectedGlobalPresetName, StringComparison.OrdinalIgnoreCase));
+            if (preset == null)
+            {
+                selectedGlobalPresetName = string.Empty;
+                return;
+            }
+
+            Settings.GlobalSettingsPresets.Remove(preset);
+            selectedGlobalPresetName = string.Empty;
+            globalPresetName = string.Empty;
+            WriteSettings();
+            Messages.Message("전체 설정 프리셋을 삭제했습니다: " + preset.Name, MessageTypeDefOf.PositiveEvent, false);
         }
 
         private void ShowCostMaterialMenu(ApparelCostSetting editingEntry)
