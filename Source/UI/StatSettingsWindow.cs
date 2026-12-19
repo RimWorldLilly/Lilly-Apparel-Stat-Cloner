@@ -11,37 +11,47 @@ using Verse;
 namespace Lilly.ApparelStatCloner.UI
 {
     /// <summary>
-    /// 전역 Stat Factor / Stat Offset 설정을 관리하는 별도 창.
-    /// 모든 복제 의류에 공통으로 적용되는 StatDef별 설정을 편집한다.
+    /// Unified StatDef settings and apparel tag editor.
+    /// Each StatDef is displayed once, with independent Base, Factor and Offset controls.
     /// </summary>
     public sealed class StatSettingsWindow : Window
     {
-        private const float PaneGap = 8f;
-        private const float RowHeight = 27f;
+        private const float PaneGap = 6f;
+        private const float RowHeight = 34f;
+        private const string AllStatModsFilter = "__ALL_STAT_MODS__";
 
         private readonly LillyApparelStatClonerMod mod;
         private readonly ApparelClonerSettings settings;
         private readonly List<string> allTradeTags;
         private readonly List<BodyPartGroupDef> allBodyPartGroups;
-        private Vector2 statBaseScroll;
-        private Vector2 factorScroll;
-        private Vector2 offsetScroll;
-        private Vector2 commonSettingsScroll;
-        private string searchText = string.Empty;
-        private string newApparelTag = string.Empty;
-        private string newTradeTag = string.Empty;
-        private bool showApparelTagSettings;
-        private bool showTradeTagSettings;
-        private bool showBodyPartSettings;
-        private const string AllStatModsFilter = "__ALL_STAT_MODS__";
+        private readonly List<string> allStatDefNames = new List<string>();
+
+        private readonly Dictionary<string, StatValueSetting> baseSettingsByName =
+            new Dictionary<string, StatValueSetting>(StringComparer.Ordinal);
+        private readonly Dictionary<string, StatValueSetting> factorSettingsByName =
+            new Dictionary<string, StatValueSetting>(StringComparer.Ordinal);
+        private readonly Dictionary<string, StatValueSetting> offsetSettingsByName =
+            new Dictionary<string, StatValueSetting>(StringComparer.Ordinal);
+
         private readonly List<StatModFilter> statModFilters = new List<StatModFilter>();
         private readonly Dictionary<string, string> statModByDefName =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> statModLabels =
             new Dictionary<string, string>(StringComparer.Ordinal);
-        private string statBaseModFilter = AllStatModsFilter;
-        private string factorModFilter = AllStatModsFilter;
-        private string offsetModFilter = AllStatModsFilter;
+        private readonly Dictionary<string, int> statCountsByMod =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+
+        private string selectedStatModFilter = AllStatModsFilter;
+        private string searchText = string.Empty;
+        private string newApparelTag = string.Empty;
+        private string newTradeTag = string.Empty;
+
+        private Vector2 modeScroll;
+        private Vector2 statScroll;
+        private Vector2 apparelTagScroll;
+        private Vector2 tradeTagScroll;
+        private Vector2 bodyPartScroll;
+
         private readonly Dictionary<string, string> numericBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -58,9 +68,13 @@ namespace Lilly.ApparelStatCloner.UI
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
             allBodyPartGroups = DefDatabase<BodyPartGroupDef>.AllDefsListForReading
                 .OrderBy(group => group.label ?? group.defName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.defName, StringComparer.Ordinal)
                 .ToList();
+
+            BuildStatSettingsLookup();
             BuildStatModFilters();
 
             forcePause = true;
@@ -80,36 +94,49 @@ namespace Lilly.ApparelStatCloner.UI
         {
             Widgets.DrawMenuSection(inRect);
             Rect content = inRect.ContractedBy(8f);
+            Widgets.Label(new Rect(content.x, content.y, content.width, 25f),
+                "스탯 및 의류 태그 설정");
 
-            Widgets.Label(new Rect(content.x, content.y, content.width, 26f), "스탯 및 의류 공통 설정");
-            Rect searchRect = new Rect(content.x, content.y + 28f, content.width, 27f);
-            GUI.SetNextControlName("LillyApparelStatCloner_StatSearch");
+            Rect searchRect = new Rect(content.x, content.y + 27f,
+                Mathf.Min(440f, content.width * 0.36f), 25f);
+            GUI.SetNextControlName("LillyApparelStatCloner_UnifiedStatSearch");
             searchText = Widgets.TextField(searchRect, searchText);
-            TooltipHandler.TipRegion(searchRect, "번역된 스탯 이름, StatDefName 또는 설명으로 검색합니다.");
+            TooltipHandler.TipRegion(searchRect,
+                "표시 이름, StatDefName 또는 설명을 검색합니다. 선택한 모드와 함께 필터링됩니다.");
 
-            int visibleCount = settings.StatBaseSettings.Count(IsVisible);
-            int baseEnabled = settings.StatBaseSettings.Count(x => x != null && x.Enabled);
-            int factorEnabled = settings.StatFactorSettings.Count(x => x != null && x.Enabled);
-            int offsetEnabled = settings.StatOffsetSettings.Count(x => x != null && x.Enabled);
-            Widgets.Label(new Rect(content.x, content.y + 58f, content.width, 23f),
-                "전체 StatDef " + settings.StatBaseSettings.Count + "개"
-                + "  |  검색 결과 " + visibleCount + "개"
-                + "  |  Base 적용 " + baseEnabled + "개"
-                + "  |  Factor 적용 " + factorEnabled + "개"
-                + "  |  Offset 적용 " + offsetEnabled + "개");
+            List<string> visibleStatNames = allStatDefNames.Where(IsVisible).ToList();
+            int baseEnabled = baseSettingsByName.Values.Count(entry => entry.Enabled);
+            int factorEnabled = factorSettingsByName.Values.Count(entry => entry.Enabled);
+            int offsetEnabled = offsetSettingsByName.Values.Count(entry => entry.Enabled);
+            Widgets.Label(new Rect(searchRect.xMax + 12f, searchRect.y, content.width - searchRect.width - 12f, 25f),
+                "StatDef " + allStatDefNames.Count + "개"
+                + "  |  표시 " + visibleStatNames.Count + "개"
+                + "  |  Base " + baseEnabled
+                + "  |  Factor " + factorEnabled
+                + "  |  Offset " + offsetEnabled
+                + "  |  모드: " + GetStatModFilterLabel(selectedStatModFilter));
 
-            float paneY = content.y + 84f;
-            float paneHeight = content.height - 84f;
-            float paneWidth = (content.width - PaneGap * 3f) / 4f;
-            Rect baseRect = new Rect(content.x, paneY, paneWidth, paneHeight);
-            Rect factorRect = new Rect(baseRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
-            Rect offsetRect = new Rect(factorRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
-            Rect commonRect = new Rect(offsetRect.xMax + PaneGap, paneY, paneWidth, paneHeight);
+            float paneY = content.y + 58f;
+            float paneHeight = Mathf.Max(100f, content.yMax - paneY);
+            // Eight equal width units: Mod (1), Stat table (4), and each tag panel (1).
+            float unitWidth = Mathf.Max(1f, (content.width - PaneGap * 4f) / 8f);
+            float x = content.x;
 
-            DrawStatPane(baseRect, "Stat Bases (기본값)", settings.StatBaseSettings, "base", ref statBaseScroll);
-            DrawStatPane(factorRect, "Stat Factor (배율)", settings.StatFactorSettings, "factor", ref factorScroll);
-            DrawStatPane(offsetRect, "Stat Offset (가산)", settings.StatOffsetSettings, "offset", ref offsetScroll);
-            DrawCommonSettingsPane(commonRect);
+            Rect modeRect = new Rect(x, paneY, unitWidth, paneHeight);
+            x = modeRect.xMax + PaneGap;
+            Rect statRect = new Rect(x, paneY, unitWidth * 4f, paneHeight);
+            x = statRect.xMax + PaneGap;
+            Rect apparelRect = new Rect(x, paneY, unitWidth, paneHeight);
+            x = apparelRect.xMax + PaneGap;
+            Rect tradeRect = new Rect(x, paneY, unitWidth, paneHeight);
+            x = tradeRect.xMax + PaneGap;
+            Rect bodyPartRect = new Rect(x, paneY, unitWidth, paneHeight);
+
+            DrawModePane(modeRect);
+            DrawStatSettingsPane(statRect, visibleStatNames);
+            DrawApparelTagsPane(apparelRect);
+            DrawTradeTagsPane(tradeRect);
+            DrawBodyPartGroupsPane(bodyPartRect);
         }
 
         public override void PreClose()
@@ -118,67 +145,319 @@ namespace Lilly.ApparelStatCloner.UI
             mod.WriteSettings();
         }
 
-        private void DrawCommonSettingsPane(Rect rect)
+        private void BuildStatSettingsLookup()
+        {
+            BuildLookup(settings.StatBaseSettings, baseSettingsByName);
+            BuildLookup(settings.StatFactorSettings, factorSettingsByName);
+            BuildLookup(settings.StatOffsetSettings, offsetSettingsByName);
+
+            allStatDefNames.AddRange(baseSettingsByName.Keys
+                .Concat(factorSettingsByName.Keys)
+                .Concat(offsetSettingsByName.Keys)
+                .Distinct(StringComparer.Ordinal));
+
+            allStatDefNames.Sort((a, b) =>
+            {
+                StatDef statA = DefDatabase<StatDef>.GetNamedSilentFail(a);
+                StatDef statB = DefDatabase<StatDef>.GetNamedSilentFail(b);
+                string labelA = statA?.label ?? a;
+                string labelB = statB?.label ?? b;
+                int labelCompare = string.Compare(labelA, labelB, StringComparison.OrdinalIgnoreCase);
+                if (labelCompare != 0) return labelCompare;
+                int defNameCompare = string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+                if (defNameCompare != 0) return defNameCompare;
+                return string.Compare(a, b, StringComparison.Ordinal);
+            });
+
+            foreach (string statDefName in allStatDefNames)
+            {
+                EnsureSetting(settings.StatBaseSettings, baseSettingsByName, statDefName, 0f);
+                EnsureSetting(settings.StatFactorSettings, factorSettingsByName, statDefName, 1f);
+                EnsureSetting(settings.StatOffsetSettings, offsetSettingsByName, statDefName, 0f);
+            }
+        }
+
+        private static void BuildLookup(
+            List<StatValueSetting> source,
+            Dictionary<string, StatValueSetting> destination)
+        {
+            destination.Clear();
+            foreach (StatValueSetting entry in source)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.StatDefName)
+                    || destination.ContainsKey(entry.StatDefName))
+                    continue;
+                destination.Add(entry.StatDefName, entry);
+            }
+        }
+
+        private static void EnsureSetting(
+            List<StatValueSetting> list,
+            Dictionary<string, StatValueSetting> lookup,
+            string statDefName,
+            float defaultValue)
+        {
+            if (lookup.ContainsKey(statDefName)) return;
+            var entry = new StatValueSetting(statDefName, defaultValue);
+            list.Add(entry);
+            lookup.Add(statDefName, entry);
+        }
+
+        private void BuildStatModFilters()
+        {
+            var modNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (StatDef stat in DefDatabase<StatDef>.AllDefsListForReading)
+            {
+                if (stat == null) continue;
+                ModContentPack sourceMod = stat.modContentPack;
+                string packageId = sourceMod?.PackageId;
+                if (string.IsNullOrWhiteSpace(packageId))
+                    packageId = sourceMod?.Name ?? "Ludeon.Core";
+                string displayName = sourceMod?.Name;
+                if (string.IsNullOrWhiteSpace(displayName))
+                    displayName = "Core";
+
+                statModByDefName[stat.defName] = packageId;
+                if (!modNames.ContainsKey(packageId))
+                    modNames.Add(packageId, displayName);
+            }
+
+            foreach (string statDefName in allStatDefNames)
+            {
+                string key = GetStatModKey(statDefName);
+                statCountsByMod.TryGetValue(key, out int count);
+                statCountsByMod[key] = count + 1;
+            }
+
+            var duplicateLabels = modNames.Values
+                .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (KeyValuePair<string, string> pair in modNames
+                .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                string label = duplicateLabels[pair.Value] > 1
+                    ? pair.Value + " [" + pair.Key + "]"
+                    : pair.Value;
+                statModFilters.Add(new StatModFilter(pair.Key, label));
+                statModLabels[pair.Key] = label;
+            }
+        }
+
+        private void DrawModePane(Rect rect)
         {
             Widgets.DrawMenuSection(rect);
-            Rect inner = rect.ContractedBy(7f);
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "의류 공통 설정");
+            Rect inner = rect.ContractedBy(5f);
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "① 모드");
+            Rect scrollRect = new Rect(inner.x, inner.y + 25f, inner.width, inner.height - 25f);
+            float contentHeight = (statModFilters.Count + 1) * 27f;
+            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+                Mathf.Max(scrollRect.height, contentHeight));
 
-            float contentHeight = 0f;
-            contentHeight += 27f + (showApparelTagSettings ? settings.ApparelTags.Count * 26f + 30f : 0f);
-            contentHeight += 27f + (showTradeTagSettings ? 26f + allTradeTags.Count * 24f + 30f : 0f);
-            contentHeight += 27f + (showBodyPartSettings ? 26f + allBodyPartGroups.Count * 24f : 0f);
-
-            Rect scrollRect = new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f);
-            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, inner.width - 16f), Mathf.Max(scrollRect.height, contentHeight));
-            Widgets.BeginScrollView(scrollRect, ref commonSettingsScroll, viewRect);
-
+            Widgets.BeginScrollView(scrollRect, ref modeScroll, viewRect);
             float y = 0f;
-            DrawApparelTags(viewRect.width, ref y);
-            DrawTradeTags(viewRect.width, ref y);
-            DrawBodyPartGroups(viewRect.width, ref y);
+            DrawModeButton(viewRect.width, ref y, AllStatModsFilter, "전체 모드", allStatDefNames.Count);
+            foreach (StatModFilter filter in statModFilters)
+            {
+                statCountsByMod.TryGetValue(filter.PackageId, out int count);
+                DrawModeButton(viewRect.width, ref y, filter.PackageId, filter.Label, count);
+            }
             Widgets.EndScrollView();
         }
 
-        private void DrawApparelTags(float width, ref float y)
+        private void DrawModeButton(float width, ref float y, string key, string label, int count)
         {
-            showApparelTagSettings = DrawSectionHeader("Apparel Tags 추가", showApparelTagSettings, width, ref y);
-            if (!showApparelTagSettings) return;
-            for (int i = 0; i < settings.ApparelTags.Count; i++)
+            bool selected = string.Equals(selectedStatModFilter, key, StringComparison.Ordinal);
+            string prefix = selected ? "▶ " : "　";
+            Rect buttonRect = new Rect(0f, y, width, 25f);
+            if (Widgets.ButtonText(buttonRect, prefix + label + " (" + count + ")"))
             {
-                Rect row = new Rect(0f, y, width, 24f);
-                settings.ApparelTags[i] = Widgets.TextField(new Rect(row.x, row.y, row.width - 30f, row.height), settings.ApparelTags[i]);
-                if (Widgets.ButtonText(new Rect(row.xMax - 27f, row.y, 27f, row.height), "X"))
-                    settings.ApparelTags.RemoveAt(i--);
-                y += 26f;
+                selectedStatModFilter = key;
+                statScroll = Vector2.zero;
             }
-            Rect addRect = new Rect(0f, y, width - 48f, 24f);
-            newApparelTag = Widgets.TextField(addRect, newApparelTag);
-            if (Widgets.ButtonText(new Rect(width - 45f, y, 45f, 24f), "추가") && !string.IsNullOrWhiteSpace(newApparelTag))
+            TooltipHandler.TipRegion(buttonRect, label + "\nStatDef 수: " + count);
+            y += 27f;
+        }
+
+        private void DrawStatSettingsPane(Rect rect, List<string> visibleStatNames)
+        {
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(6f);
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 23f),
+                "스탯 설정 — StatDef 중복 없이 한 번 표시");
+
+            float headerY = inner.y + 24f;
+            Rect headerRect = new Rect(inner.x, headerY, inner.width, 25f);
+            float scrollWidth = Mathf.Max(0f, inner.width - 16f);
+            const float columnGap = 3f;
+            float columnWidth = Mathf.Max(1f, (scrollWidth - columnGap * 3f) / 4f);
+
+            Widgets.Label(new Rect(headerRect.x, headerRect.y, columnWidth, headerRect.height), "② 항목명");
+            Widgets.Label(new Rect(headerRect.x + columnWidth + columnGap, headerRect.y,
+                columnWidth, headerRect.height), "③ Base");
+            Widgets.Label(new Rect(headerRect.x + (columnWidth + columnGap) * 2f, headerRect.y,
+                columnWidth, headerRect.height), "④ Factor");
+            Widgets.Label(new Rect(headerRect.x + (columnWidth + columnGap) * 3f, headerRect.y,
+                columnWidth, headerRect.height), "⑤ Offset");
+
+            Rect scrollRect = new Rect(inner.x, headerY + 25f, inner.width, inner.height - 49f);
+            float contentHeight = visibleStatNames.Count * RowHeight;
+            Rect viewRect = new Rect(0f, 0f, scrollWidth,
+                Mathf.Max(scrollRect.height, contentHeight));
+
+            Widgets.BeginScrollView(scrollRect, ref statScroll, viewRect);
+            int firstVisible = Mathf.Clamp(Mathf.FloorToInt(statScroll.y / RowHeight), 0, visibleStatNames.Count);
+            int lastVisible = Mathf.Clamp(
+                Mathf.CeilToInt((statScroll.y + scrollRect.height) / RowHeight) + 1,
+                firstVisible,
+                visibleStatNames.Count);
+
+            for (int i = firstVisible; i < lastVisible; i++)
+            {
+                string statDefName = visibleStatNames[i];
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+                string translatedName = stat?.LabelCap.ToString() ?? statDefName;
+                string description = stat?.description ?? "이 StatDef는 현재 로드된 DefDatabase에서 찾을 수 없습니다.";
+                float rowY = i * RowHeight;
+
+                Rect nameRect = new Rect(0f, rowY, columnWidth, RowHeight);
+                GameFont previousFont = Text.Font;
+                Text.Font = GameFont.Tiny;
+                Widgets.Label(nameRect, translatedName + "\n[" + statDefName + "]");
+                Text.Font = previousFont;
+                TooltipHandler.TipRegion(nameRect,
+                    "표시 이름: " + translatedName + "\nStatDefName: " + statDefName
+                    + "\n\n" + description);
+
+                float cellX = columnWidth + columnGap;
+                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                    baseSettingsByName[statDefName], "Base", "Base (기본값)");
+                cellX += columnWidth + columnGap;
+                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                    factorSettingsByName[statDefName], "Factor", "Factor (배율)");
+                cellX += columnWidth + columnGap;
+                DrawStatSettingCell(new Rect(cellX, rowY, columnWidth, RowHeight),
+                    offsetSettingsByName[statDefName], "Offset", "Offset (가산)");
+            }
+            Widgets.EndScrollView();
+        }
+
+        private void DrawStatSettingCell(Rect rect, StatValueSetting entry, string settingKey, string settingLabel)
+        {
+            bool enabled = entry.Enabled;
+            Rect checkboxRect = new Rect(rect.x + 1f, rect.y + (rect.height - 20f) * 0.5f, 20f, 20f);
+            Widgets.Checkbox(new Vector2(checkboxRect.x, checkboxRect.y), ref enabled, 20f);
+            entry.Enabled = enabled;
+
+            float inputX = rect.x + 24f;
+            float inputWidth = Mathf.Max(24f, rect.width - 26f);
+            Rect valueRect = new Rect(inputX, rect.y + 5f, inputWidth, 24f);
+            string bufferKey = settingKey + ":" + entry.StatDefName;
+            if (!numericBuffers.TryGetValue(bufferKey, out string buffer))
+                buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
+
+            GUI.SetNextControlName("LillyApparelStatCloner_" + settingKey + "_" + entry.StatDefName);
+            string changed = Widgets.TextField(valueRect, buffer);
+            numericBuffers[bufferKey] = changed;
+            if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                && !float.IsNaN(value) && !float.IsInfinity(value))
+                entry.Value = value;
+
+            TooltipHandler.TipRegion(rect,
+                settingLabel + "\nStatDefName: " + entry.StatDefName
+                + "\n사용 체크와 수치는 다른 설정(Base/Factor/Offset)과 독립적으로 저장됩니다.");
+        }
+
+        private void DrawApparelTagsPane(Rect rect)
+        {
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(5f);
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "⑥ Apparel Tags");
+
+            float inputY = inner.y + 26f;
+            float addButtonWidth = Mathf.Min(28f, inner.width * 0.25f);
+            Rect inputRect = new Rect(inner.x, inputY,
+                Mathf.Max(20f, inner.width - addButtonWidth - 3f), 24f);
+            newApparelTag = Widgets.TextField(inputRect, newApparelTag);
+            if (Widgets.ButtonText(new Rect(inputRect.xMax + 3f, inputY, addButtonWidth, 24f), "+")
+                && !string.IsNullOrWhiteSpace(newApparelTag))
             {
                 AddUnique(settings.ApparelTags, newApparelTag);
                 newApparelTag = string.Empty;
             }
-            y += 30f;
+
+            Rect scrollRect = new Rect(inner.x, inputY + 28f, inner.width, inner.height - 54f);
+            float contentHeight = settings.ApparelTags.Count * 26f;
+            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+                Mathf.Max(scrollRect.height, contentHeight));
+
+            Widgets.BeginScrollView(scrollRect, ref apparelTagScroll, viewRect);
+            for (int i = 0; i < settings.ApparelTags.Count; i++)
+            {
+                string currentTag = settings.ApparelTags[i];
+                float y = i * 26f;
+                Rect tagRect = new Rect(0f, y, Mathf.Max(20f, viewRect.width - 28f), 24f);
+                string changed = Widgets.TextField(tagRect, currentTag);
+                if (changed != currentTag)
+                    settings.ApparelTags[i] = changed;
+                Rect removeRect = new Rect(tagRect.xMax + 3f, y, 25f, 24f);
+                if (Widgets.ButtonText(removeRect, "X"))
+                    settings.ApparelTags.RemoveAt(i--);
+            }
+            Widgets.EndScrollView();
         }
 
-        private void DrawTradeTags(float width, ref float y)
+        private void DrawTradeTagsPane(Rect rect)
         {
-            showTradeTagSettings = DrawSectionHeader("Trade Tags 추가", showTradeTagSettings, width, ref y);
-            if (!showTradeTagSettings) return;
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(5f);
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "⑦ Trade Tags");
 
-            float buttonGap = 4f;
-            float buttonWidth = Mathf.Max(0f, (width - buttonGap) / 2f);
-            if (Widgets.ButtonText(new Rect(0f, y, buttonWidth, 23f), "전체 선택"))
+            float buttonY = inner.y + 25f;
+            float buttonGap = 3f;
+            float buttonWidth = Mathf.Max(1f, (inner.width - buttonGap) / 2f);
+            if (Widgets.ButtonText(new Rect(inner.x, buttonY, buttonWidth, 23f), "전체 선택"))
                 SetTradeTagsEnabled(true);
-            if (Widgets.ButtonText(new Rect(buttonWidth + buttonGap, y, buttonWidth, 23f), "전체 해제"))
+            if (Widgets.ButtonText(new Rect(inner.x + buttonWidth + buttonGap, buttonY,
+                buttonWidth, 23f), "전체 해제"))
                 SetTradeTagsEnabled(false);
-            y += 26f;
 
-            foreach (string tag in allTradeTags)
+            float addY = inner.yMax - 25f;
+            float addButtonWidth = Mathf.Min(28f, inner.width * 0.25f);
+            Rect addInputRect = new Rect(inner.x, addY,
+                Mathf.Max(20f, inner.width - addButtonWidth - 3f), 23f);
+            newTradeTag = Widgets.TextField(addInputRect, newTradeTag);
+            if (Widgets.ButtonText(new Rect(addInputRect.xMax + 3f, addY, addButtonWidth, 23f), "+")
+                && !string.IsNullOrWhiteSpace(newTradeTag))
             {
+                string tag = newTradeTag.Trim();
+                AddUnique(settings.TradeTags, tag);
+                settings.DisabledTradeTags.Remove(tag);
+                AddUnique(allTradeTags, tag);
+                allTradeTags.Sort(StringComparer.OrdinalIgnoreCase);
+                newTradeTag = string.Empty;
+            }
+
+            Rect scrollRect = new Rect(inner.x, buttonY + 26f, inner.width,
+                Mathf.Max(30f, addY - (buttonY + 30f)));
+            float contentHeight = allTradeTags.Count * 23f;
+            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+                Mathf.Max(scrollRect.height, contentHeight));
+
+            Widgets.BeginScrollView(scrollRect, ref tradeTagScroll, viewRect);
+            int firstVisible = Mathf.Clamp(Mathf.FloorToInt(tradeTagScroll.y / 23f), 0, allTradeTags.Count);
+            int lastVisible = Mathf.Clamp(
+                Mathf.CeilToInt((tradeTagScroll.y + scrollRect.height) / 23f) + 1,
+                firstVisible,
+                allTradeTags.Count);
+
+            for (int i = firstVisible; i < lastVisible; i++)
+            {
+                string tag = allTradeTags[i];
                 bool enabled = settings.TradeTags.Contains(tag);
-                Widgets.CheckboxLabeled(new Rect(0f, y, width, 23f), tag, ref enabled);
+                Rect rowRect = new Rect(0f, i * 23f, viewRect.width, 23f);
+                Widgets.CheckboxLabeled(rowRect, tag, ref enabled);
                 if (enabled)
                 {
                     AddUnique(settings.TradeTags, tag);
@@ -189,17 +468,8 @@ namespace Lilly.ApparelStatCloner.UI
                     settings.TradeTags.Remove(tag);
                     AddUnique(settings.DisabledTradeTags, tag);
                 }
-                y += 24f;
             }
-            Rect addRect = new Rect(0f, y, width - 48f, 24f);
-            newTradeTag = Widgets.TextField(addRect, newTradeTag);
-            if (Widgets.ButtonText(new Rect(width - 45f, y, 45f, 24f), "추가") && !string.IsNullOrWhiteSpace(newTradeTag))
-            {
-                AddUnique(settings.TradeTags, newTradeTag);
-                settings.DisabledTradeTags.Remove(newTradeTag.Trim());
-                newTradeTag = string.Empty;
-            }
-            y += 30f;
+            Widgets.EndScrollView();
         }
 
         private void SetTradeTagsEnabled(bool enabled)
@@ -219,24 +489,40 @@ namespace Lilly.ApparelStatCloner.UI
             }
         }
 
-        private void DrawBodyPartGroups(float width, ref float y)
+        private void DrawBodyPartGroupsPane(Rect rect)
         {
-            showBodyPartSettings = DrawSectionHeader("Covered Body Parts 추가", showBodyPartSettings, width, ref y);
-            if (!showBodyPartSettings) return;
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(5f);
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "⑧ Covered Body Parts");
 
-            float buttonGap = 4f;
-            float buttonWidth = Mathf.Max(0f, (width - buttonGap) / 2f);
-            if (Widgets.ButtonText(new Rect(0f, y, buttonWidth, 23f), "전체 선택"))
+            float buttonY = inner.y + 25f;
+            float buttonGap = 3f;
+            float buttonWidth = Mathf.Max(1f, (inner.width - buttonGap) / 2f);
+            if (Widgets.ButtonText(new Rect(inner.x, buttonY, buttonWidth, 23f), "전체 선택"))
                 SetBodyPartGroupsEnabled(true);
-            if (Widgets.ButtonText(new Rect(buttonWidth + buttonGap, y, buttonWidth, 23f), "전체 해제"))
+            if (Widgets.ButtonText(new Rect(inner.x + buttonWidth + buttonGap, buttonY,
+                buttonWidth, 23f), "전체 해제"))
                 SetBodyPartGroupsEnabled(false);
-            y += 26f;
 
-            foreach (BodyPartGroupDef group in allBodyPartGroups)
+            Rect scrollRect = new Rect(inner.x, buttonY + 27f, inner.width, inner.height - 52f);
+            float contentHeight = allBodyPartGroups.Count * 23f;
+            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+                Mathf.Max(scrollRect.height, contentHeight));
+
+            Widgets.BeginScrollView(scrollRect, ref bodyPartScroll, viewRect);
+            int firstVisible = Mathf.Clamp(Mathf.FloorToInt(bodyPartScroll.y / 23f), 0, allBodyPartGroups.Count);
+            int lastVisible = Mathf.Clamp(
+                Mathf.CeilToInt((bodyPartScroll.y + scrollRect.height) / 23f) + 1,
+                firstVisible,
+                allBodyPartGroups.Count);
+
+            for (int i = firstVisible; i < lastVisible; i++)
             {
+                BodyPartGroupDef group = allBodyPartGroups[i];
                 bool enabled = settings.BodyPartGroupNames.Contains(group.defName);
-                Widgets.CheckboxLabeled(new Rect(0f, y, width, 23f),
-                    (group.label ?? group.defName) + " [" + group.defName + "]", ref enabled);
+                Rect rowRect = new Rect(0f, i * 23f, viewRect.width, 23f);
+                string label = (group.label ?? group.defName) + " [" + group.defName + "]";
+                Widgets.CheckboxLabeled(rowRect, label, ref enabled);
                 if (enabled)
                 {
                     AddUnique(settings.BodyPartGroupNames, group.defName);
@@ -247,8 +533,8 @@ namespace Lilly.ApparelStatCloner.UI
                     settings.BodyPartGroupNames.Remove(group.defName);
                     AddUnique(settings.DisabledBodyPartGroupNames, group.defName);
                 }
-                y += 24f;
             }
+            Widgets.EndScrollView();
         }
 
         private void SetBodyPartGroupsEnabled(bool enabled)
@@ -268,108 +554,12 @@ namespace Lilly.ApparelStatCloner.UI
             }
         }
 
-        private static bool DrawSectionHeader(string label, bool expanded, float width, ref float y)
-        {
-            if (Widgets.ButtonText(new Rect(0f, y, width, 25f), (expanded ? "▼ " : "▶ ") + label))
-                expanded = !expanded;
-            y += 27f;
-            return expanded;
-        }
-
         private static void AddUnique(List<string> list, string value)
         {
+            if (string.IsNullOrWhiteSpace(value)) return;
             string trimmed = value.Trim();
-            if (!list.Contains(trimmed)) list.Add(trimmed);
-        }
-
-        private const float ModGroupHeaderHeight = 23f;
-
-        private void DrawStatPane(Rect rect, string title, List<StatValueSetting> entries, string paneKey, ref Vector2 scroll)
-        {
-            Widgets.DrawMenuSection(rect);
-            Rect inner = rect.ContractedBy(7f);
-
-            string selectedMod = paneKey == "base" ? statBaseModFilter
-                : paneKey == "factor" ? factorModFilter : offsetModFilter;
-            List<StatValueSetting> visible = entries
-                .Where(entry => IsVisible(entry, selectedMod))
-                .ToList();
-            int enabledVisible = visible.Count(entry => entry.Enabled);
-            List<IGrouping<string, StatValueSetting>> visibleGroups = visible
-                .GroupBy(entry => GetStatModKey(entry.StatDefName))
-                .OrderBy(group => GetStatModFilterLabel(group.Key), StringComparer.OrdinalIgnoreCase)
-                .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            float filterButtonWidth = Mathf.Min(190f, inner.width * 0.52f);
-            Rect titleRect = new Rect(inner.x, inner.y, inner.width - filterButtonWidth - 5f, 24f);
-            Rect filterRect = new Rect(titleRect.xMax + 5f, inner.y, filterButtonWidth, 24f);
-            Widgets.Label(titleRect, title + "  (" + enabledVisible + " / " + visible.Count + ")");
-            string filterLabel = GetStatModFilterLabel(selectedMod) + " ▼";
-            if (Widgets.ButtonText(filterRect, filterLabel))
-                ShowStatModFilterMenu(paneKey);
-            TooltipHandler.TipRegion(filterRect, "StatDef를 정의한 모드별로 목록을 필터링합니다. 현재: "
-                + GetStatModFilterLabel(selectedMod));
-
-            Rect scrollRect = new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f);
-            float viewWidth = Mathf.Max(0f, inner.width - 16f);
-            float groupedContentHeight = visibleGroups.Sum(group =>
-                ModGroupHeaderHeight + group.Count() * RowHeight) + 4f;
-            float contentHeight = Mathf.Max(scrollRect.height, groupedContentHeight);
-            Rect viewRect = new Rect(0f, 0f, viewWidth, contentHeight);
-
-            Widgets.BeginScrollView(scrollRect, ref scroll, viewRect);
-            float y = 0f;
-            foreach (IGrouping<string, StatValueSetting> group in visibleGroups)
-            {
-                DrawStatModGroupHeader(
-                    new Rect(0f, y, viewRect.width, ModGroupHeaderHeight),
-                    GetStatModFilterLabel(group.Key),
-                    group.Count());
-                y += ModGroupHeaderHeight;
-
-                foreach (StatValueSetting entry in group)
-                {
-                    StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-                    string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
-                    string displayName = translatedName + " [" + entry.StatDefName + "]";
-                    string description = stat?.description ?? "이 StatDef에는 별도 설명이 없습니다.";
-
-                    float valueWidth = Mathf.Min(92f, Mathf.Max(68f, viewRect.width * 0.22f));
-                    Rect rowRect = new Rect(0f, y, viewRect.width, 24f);
-                    Rect checkRect = new Rect(rowRect.x, rowRect.y,
-                        Mathf.Max(0f, rowRect.width - valueWidth - 5f), rowRect.height);
-                    bool enabled = entry.Enabled;
-                    Widgets.CheckboxLabeled(checkRect, displayName, ref enabled);
-                    entry.Enabled = enabled;
-
-                    string key = paneKey + ":" + entry.StatDefName;
-                    if (!numericBuffers.TryGetValue(key, out string buffer))
-                        buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
-
-                    Rect valueRect = new Rect(rowRect.xMax - valueWidth, rowRect.y, valueWidth, 23f);
-                    // Factor/Offset live in separate scroll views with matching local row coordinates.
-                    // Give every numeric field a stable, unique IMGUI name so keyboard focus cannot
-                    // be confused between the two panes or neighboring StatDef rows.
-                    string controlName = "LillyApparelStatCloner_"
-                        + (paneKey == "base" ? "Base_" : paneKey == "factor" ? "Factor_" : "Offset_") + entry.StatDefName;
-                    GUI.SetNextControlName(controlName);
-                    string changed = Widgets.TextField(valueRect, buffer);
-                    numericBuffers[key] = changed;
-                    if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
-                        && !float.IsNaN(value) && !float.IsInfinity(value))
-                        entry.Value = value;
-
-                    string tooltip = "표시 이름: " + translatedName
-                        + "\nStatDefName: " + entry.StatDefName
-                        + "\n적용 방식: " + (paneKey == "base" ? "Stat Bases (기본값)"
-                            : paneKey == "factor" ? "Stat Factor (배율)" : "Stat Offset (가산)")
-                        + "\n\n" + description;
-                    TooltipHandler.TipRegion(rowRect, tooltip);
-                    y += RowHeight;
-                }
-            }
-            Widgets.EndScrollView();
+            if (!list.Contains(trimmed))
+                list.Add(trimmed);
         }
 
         private string GetStatModKey(string statDefName)
@@ -379,123 +569,27 @@ namespace Lilly.ApparelStatCloner.UI
                 : "Ludeon.Core";
         }
 
-        private void DrawStatModGroupHeader(Rect rect, string modName, int count)
-        {
-            Widgets.DrawBoxSolid(rect, new Color(0.035f, 0.15f, 0.17f, 0.96f));
-            Widgets.DrawBoxSolid(new Rect(rect.x, rect.y, 3f, rect.height),
-                new Color(0.1f, 0.82f, 0.86f, 1f));
-
-            Color previousColor = GUI.color;
-            Text.Anchor = TextAnchor.MiddleLeft;
-            GUI.color = new Color(0.72f, 0.96f, 0.97f, 1f);
-            Widgets.Label(new Rect(rect.x + 8f, rect.y, Mathf.Max(0f, rect.width - 12f), rect.height),
-                modName + "  (" + count + ")");
-            GUI.color = previousColor;
-            Text.Anchor = TextAnchor.UpperLeft;
-        }
-
-        private void BuildStatModFilters()
-        {
-            var modNames = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (StatDef stat in DefDatabase<StatDef>.AllDefsListForReading)
-            {
-                if (stat == null) continue;
-
-                ModContentPack sourceMod = stat.modContentPack;
-                string packageId = sourceMod?.PackageId;
-                if (string.IsNullOrWhiteSpace(packageId))
-                    packageId = sourceMod?.Name ?? "Ludeon.Core";
-
-                string displayName = sourceMod?.Name;
-                if (string.IsNullOrWhiteSpace(displayName))
-                    displayName = "Core";
-
-                statModByDefName[stat.defName] = packageId;
-                if (!modNames.ContainsKey(packageId))
-                    modNames.Add(packageId, displayName);
-            }
-
-            var duplicateLabels = modNames.Values
-                .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-
-            foreach (KeyValuePair<string, string> pair in modNames
-                .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                string label = duplicateLabels[pair.Value] > 1
-                    ? pair.Value + " [" + pair.Key + "]"
-                    : pair.Value;
-                statModFilters.Add(new StatModFilter(pair.Key, label));
-                statModLabels[pair.Key] = label;
-            }
-        }
-
-        private void ShowStatModFilterMenu(string paneKey)
-        {
-            var options = new List<FloatMenuOption>
-            {
-                new FloatMenuOption("전체 항목", () => SetStatModFilter(paneKey, AllStatModsFilter))
-            };
-
-            foreach (StatModFilter filter in statModFilters)
-            {
-                string packageId = filter.PackageId;
-                string label = filter.Label;
-                options.Add(new FloatMenuOption(label, () => SetStatModFilter(paneKey, packageId)));
-            }
-
-            Find.WindowStack.Add(new FloatMenu(options));
-        }
-
-        private void SetStatModFilter(string paneKey, string packageId)
-        {
-            if (paneKey == "base")
-            {
-                statBaseModFilter = packageId;
-                statBaseScroll = Vector2.zero;
-            }
-            else if (paneKey == "factor")
-            {
-                factorModFilter = packageId;
-                factorScroll = Vector2.zero;
-            }
-            else
-            {
-                offsetModFilter = packageId;
-                offsetScroll = Vector2.zero;
-            }
-        }
-
         private string GetStatModFilterLabel(string packageId)
         {
             if (string.Equals(packageId, AllStatModsFilter, StringComparison.Ordinal))
-                return "전체 항목";
-
-            return statModLabels.TryGetValue(packageId, out string label)
-                ? label
-                : packageId;
+                return "전체 모드";
+            return statModLabels.TryGetValue(packageId, out string label) ? label : packageId;
         }
 
-        private bool IsVisible(StatValueSetting entry, string selectedMod)
+        private bool IsVisible(string statDefName)
         {
-            if (entry == null) return false;
+            if (!string.Equals(selectedStatModFilter, AllStatModsFilter, StringComparison.Ordinal)
+                && !string.Equals(GetStatModKey(statDefName), selectedStatModFilter, StringComparison.Ordinal))
+                return false;
+            if (string.IsNullOrWhiteSpace(searchText))
+                return true;
 
-            if (!string.Equals(selectedMod, AllStatModsFilter, StringComparison.Ordinal))
-            {
-                if (!statModByDefName.TryGetValue(entry.StatDefName, out string sourceMod)
-                    || !string.Equals(sourceMod, selectedMod, StringComparison.Ordinal))
-                    return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(searchText)) return true;
-
-            StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-            string translatedName = stat?.LabelCap.ToString() ?? entry.StatDefName;
+            StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+            string translatedName = stat?.LabelCap.ToString() ?? statDefName;
             string description = stat?.description ?? string.Empty;
             string query = searchText.Trim();
             return translatedName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                || entry.StatDefName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                || statDefName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
@@ -509,11 +603,6 @@ namespace Lilly.ApparelStatCloner.UI
                 PackageId = packageId;
                 Label = label;
             }
-        }
-
-        private bool IsVisible(StatValueSetting entry)
-        {
-            return IsVisible(entry, AllStatModsFilter);
         }
     }
 }

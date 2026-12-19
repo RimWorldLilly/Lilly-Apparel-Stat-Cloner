@@ -1,6 +1,6 @@
 # Lilly Apparel Stat Cloner
 
-RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts 및 제작 비용을 적용합니다. 무기·건물·가구 등 다른 ThingDef 유형은 대상이 아닙니다.
+RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat Bases/Factor/Offset, Apparel Tags, Trade Tags, Covered Body Parts 및 제작 비용을 적용합니다. 무기·건물·가구 등 다른 ThingDef 유형은 대상이 아닙니다.
 
 ## 모드 옵션
 
@@ -9,7 +9,7 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - **Def 이름 앞에 추가할 문자열**: 기본값은 LillyApparelStatCloner_ 입니다. 생성 DefName 앞에 붙습니다. DefName에는 ASCII 영문자, 숫자, 밑줄만 반영됩니다.
 - **Label 뒤에 추가할 문자열**: 기본값은 공백-하이픈-공백 Lilly Copy 입니다. 원본 표시 이름 뒤에 그대로 붙습니다.
 - **의류 설정 열기**: 전체 화면 의류 복제 설정 창을 엽니다.
-- **스탯 설정**: 전체 화면 스탯 관리 창을 엽니다. Factor와 Offset을 별도 목록에서 검색하고 편집합니다.
+- **스탯 설정**: 전체 화면 통합 설정 창을 엽니다. 왼쪽에서 StatDef 출처 모드를 선택하고, 각 StatDef를 한 번만 표시한 동일 행에서 Base / Factor / Offset을 독립적으로 체크하고 편집합니다. 오른쪽에는 Apparel Tags, Trade Tags, Covered Body Parts 패널이 각각 표시됩니다.
 - **제작 비용**: 복제 의류에 적용할 재료와 수량을 직접 설정하거나 원본 의류의 비용을 상속합니다. 기본 직접 비용은 Cloth 1개입니다.
 - **카테고리 교체**: 체크하면 복제 의류의 `thingCategories`를 `Lilly_Costumes_Category` 하나로 교체합니다. 기본값은 해제이며, 해제 시 원본 카테고리를 유지합니다.
 - **전용 의류 제작대**: 1×1 크기의 `Lilly_ClothingTable`을 Production 메뉴에 추가합니다. 나무 35개와 강철 5개로 건설하며 전용 128×128 텍스처를 사용합니다. 레시피 제작대 선택 목록에도 자동으로 나타나고 기본 선택 항목으로 체크됩니다. 바닐라 의류 제작 작업 처리기 `DoBillsMakeApparel`의 작업 대상 목록에도 패치로 등록하므로 폰이 실제 의류 제작 작업을 수행할 수 있습니다.
@@ -43,20 +43,17 @@ RimWorld 1.7 모드. 선택한 **의류 ThingDef만** 복제하고 공통 Stat F
 - 전체 선택 수, 현재 검색/필터 결과 수, 결과 중 선택 수를 표시합니다.
 - 필터 결과 전체 선택, 필터 결과 선택 해제, 전체 선택 해제를 제공합니다.
 
-### 별도 스탯 및 의류 공통 설정 창
+### 별도 스탯 및 의류 태그 설정 창
 
-- Stat Bases, Stat Factor, Stat Offset, 의류 공통 설정을 4열로 관리합니다.
-- 오른쪽 공통 설정 영역에서 Apparel Tags, Trade Tags, Covered Body Parts를 관리합니다.
+- 전체 화면을 가로 8등분 비율로 구성합니다. 왼쪽부터 모드 목록 1칸, 통합 스탯 설정 4칸, Apparel Tags 1칸, Trade Tags 1칸, Covered Body Parts 1칸입니다.
+- 통합 스탯 영역은 항목명 / Base / Factor / Offset의 4개 열로 구성합니다. 각 StatDef는 한 번만 표시하고 같은 행에서 Base, Factor, Offset을 각각 체크하고 숫자를 입력합니다.
+- Base, Factor, Offset의 활성 상태와 숫자는 서로 독립적으로 저장됩니다. 기존 설정값을 유지한 채 UI만 통합합니다.
+- 맨 왼쪽 모드 목록에서 전체 모드 또는 StatDef를 정의한 모드를 선택합니다. 이 선택은 통합 스탯 목록 전체에 적용됩니다.
+- 검색은 번역된 표시 이름, 정확한 StatDefName, 설명을 대상으로 하며 현재 선택한 모드 필터와 함께 적용됩니다.
+- 스탯 이름에는 번역 표시 이름과 [StatDefName]을 함께 표시하고, 툴팁에는 설명을 표시합니다.
+- 오른쪽 세 개의 태그 패널은 독립적인 스크롤 영역입니다. Apparel Tags는 직접 추가/수정/삭제하고, Trade Tags와 Covered Body Parts는 개별 체크 및 전체 선택/전체 해제를 제공합니다.
+- Trade Tags는 기본적으로 추가 태그를 하나도 선택하지 않습니다. 복제 의류는 원본 의류의 tradeTags를 그대로 상속하며, 여기서 선택한 태그만 추가합니다.
 - 제작 비용은 모드 옵션에서 관리합니다. 직접 설정 모드에서는 여러 종류의 재료를 추가하고 재료별 정수 수량을 지정할 수 있습니다. 기본값은 Cloth × 1이며 원본 costList 상속도 선택할 수 있습니다.
-- Apparel Tags는 직접 추가/삭제할 수 있습니다.
-- Trade Tags는 기본적으로 추가 태그를 하나도 선택하지 않습니다. 복제 의류는 원본 의류의 `tradeTags`를 그대로 상속하며, 여기서 선택한 태그만 추가합니다. Trade Tags 체크 목록에 전체 선택/전체 해제 버튼이 있습니다.
-- Covered Body Parts 체크 목록에도 전체 선택/전체 해제 버튼이 있습니다.
-- Stat Bases / Stat Factor / Stat Offset 목록은 StatDef를 정의한 모드별로 묶고, 각 그룹 위에 색상 헤더와 항목 수를 표시합니다. 기존 모드 필터 드롭다운과 검색 기능도 유지합니다.
-- 각 스탯 이름에 번역된 표시 이름과 [StatDefName]을 함께 표시합니다. 표시 이름이 같으면 StatDefName 순으로 고정 정렬해 목록 위치가 바뀌지 않도록 합니다.
-- 스탯 툴팁에 표시 이름, 정확한 StatDefName, 적용 방식, StatDef 설명을 표시합니다.
-- 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽에 적용됩니다.
-- Factor와 Offset 목록 각각의 상단 드롭다운에서 `전체 항목` 또는 StatDef를 정의한 모드를 선택할 수 있습니다. 두 목록의 모드 선택은 독립적이며 기존 이름/DefName/설명 검색과 함께 적용됩니다.
-- Factor/Offset 설정은 전역으로 저장되어 복제되는 모든 선택 의류에 공통 적용됩니다.
 
 ## 전용 의류 제작대
 

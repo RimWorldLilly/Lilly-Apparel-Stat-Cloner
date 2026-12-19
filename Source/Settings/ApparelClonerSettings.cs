@@ -177,16 +177,17 @@ namespace Lilly.ApparelStatCloner.Settings
 
         private static void EnsureStatEntries(List<StatValueSetting> entries, float defaultValue)
         {
-            var byName = new HashSet<string>(entries.Where(x => x != null && !string.IsNullOrEmpty(x.StatDefName))
-                .Select(x => x.StatDefName), StringComparer.Ordinal);
+            // Remove duplicate serialized rows first. Keep the first entry so existing
+            // user values are preserved, then add any StatDefs introduced by loaded mods.
+            var byName = new HashSet<string>(StringComparer.Ordinal);
+            entries.RemoveAll(x => x == null || string.IsNullOrEmpty(x.StatDefName)
+                || !byName.Add(x.StatDefName));
 
             foreach (StatDef stat in DefDatabase<StatDef>.AllDefsListForReading)
             {
                 if (byName.Add(stat.defName))
                     entries.Add(new StatValueSetting(stat.defName, defaultValue));
             }
-
-            entries.RemoveAll(x => x == null || string.IsNullOrEmpty(x.StatDefName));
             // Localized labels can be identical across different StatDefs (for example,
             // multiple stats translated as "Insulation"). Always use StatDefName as a stable
             // secondary key so List.Sort never has to choose an arbitrary order for ties.

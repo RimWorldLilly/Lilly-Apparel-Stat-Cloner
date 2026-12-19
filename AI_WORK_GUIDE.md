@@ -58,19 +58,23 @@
 
 - 모드 옵션창의 의류 설정 버튼 오른쪽에 스탯 설정 버튼을 둔다.
 - 스탯 설정 버튼은 전체 화면 StatSettingsWindow를 연다.
-- Stat Bases, Stat Factor, Stat Offset, 의류 공통 설정을 4열로 제공한다. 왼쪽부터 Stat Bases, Factor, Offset, Apparel Tags/Trade Tags/Covered Body Parts 순서다. 제작 비용은 모드 옵션으로 이동했다.
+- 스탯 창은 가로 8등분 비율로 구성한다. 모드 목록 1칸, 통합 스탯 설정 4칸, Apparel Tags 1칸, Trade Tags 1칸, Covered Body Parts 1칸 순서다.
+- 통합 스탯 영역은 항목명 / Base / Factor / Offset의 4개 열이다. 각 StatDef를 한 번만 표시하고 Base, Factor, Offset을 같은 행에서 독립 체크박스 + 숫자 입력으로 편집한다. 세 설정의 기존 저장 리스트와 값은 각각 유지한다.
+- 모드 목록의 선택은 통합 스탯 목록 전체에 적용하고, 검색은 표시 이름 / StatDefName / 설명과 AND로 결합한다. StatDef 출처 모드를 세 스탯 열에서 별도로 고르는 UI를 만들지 않는다.
+- 오른쪽 Apparel Tags / Trade Tags / Covered Body Parts는 각각 1칸 너비의 독립 패널 및 스크롤 영역이다. Apparel Tags는 문자열 추가/수정/삭제, Trade Tags와 Body Parts는 체크 목록 및 전체 선택/전체 해제를 제공한다. 제작 비용은 모드 옵션에서 관리한다.
 - Stat Bases는 `StatBaseSettings`에 StatDef별 Enabled/Value를 저장한다. 활성화된 항목만 복제 ThingDef의 `statBases`에서 기존 StatModifier 값을 교체하거나 새 항목으로 추가한다. 비활성 항목은 원본 `statBases` 값을 유지한다. 원본 Def는 변경하지 않는다.
 - 스탯 이름은 번역 표시 이름 [StatDefName] 형태로 표시한다.
 - 각 스탯 툴팁에 번역 표시 이름, 정확한 StatDefName, 적용 방식, StatDef.description을 표시한다.
-- 스탯 검색은 표시 이름, DefName, 설명을 대상으로 Factor/Offset 양쪽 목록에 적용한다.
-- Stat Bases, Stat Factor, Stat Offset의 각 목록은 StatDef.modContentPack을 기준으로 모드별 그룹으로 표시한다. 그룹 헤더는 짙은 청록색 배경, 청록색 왼쪽 강조선, 밝은 청록색 모드명 및 그룹 내 항목 수를 사용한다. 이 그룹 표시는 목록 전체를 한눈에 구분하기 위한 것이며 기존 모드 필터 드롭다운과 텍스트 검색은 그대로 유지한다.
-- Factor와 Offset 목록 각각의 상단에 모드 필터 드롭다운을 제공한다. 기본 선택은 `전체 항목`이며 StatDef.modContentPack의 PackageId 기준으로 모드별 필터링한다. 모드 필터와 텍스트 검색은 AND로 결합하고 두 목록의 선택은 독립적으로 유지한다.
-- StatBase/Factor/Offset 설정 목록은 번역 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
-- 숫자 입력은 `GUI.SetNextControlName`에 Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 별도 스크롤 뷰의 동일한 행 좌표에서 키보드 포커스가 섞이지 않도록 유지한다.
-- 활성화된 Factor/Offset 항목 수를 표시한다.
+- 통합 StatDef 목록 검색은 표시 이름, DefName, 설명을 대상으로 하며 선택 모드와 AND로 결합한다.
+- StatDef는 통합 목록에 한 번만 나타낸다. Base/Factor/Offset 설정 객체는 StatDefName으로 연결하며, UI에서 세 설정값과 활성 상태를 한 행에 나란히 표시한다.
+- 모드 목록은 StatDef.modContentPack의 PackageId를 식별자로 사용한다. 전체 모드와 개별 모드 선택을 제공하며 현재 선택은 통합 StatDef 목록 전체에 적용한다. 세 스탯 유형별로 별도 모드 필터를 두지 않는다.
+- 기존에 저장된 각 StatValueSetting 목록 안에서 동일한 StatDefName이 중복된 경우 첫 번째 항목을 보존하고 나머지를 제거한다. 서로 다른 Base/Factor/Offset 목록 간의 값은 합치지 않고 독립 보존한다.
+- 통합 StatDef 목록은 표시 이름으로 1차 정렬하고, 이름이 같으면 StatDefName으로 2차 정렬한다. 동률 비교 결과가 0으로 끝나지 않도록 마지막에는 Ordinal 비교를 적용해 동일 이름 항목의 순서를 고정한다.
+- 숫자 입력은 `GUI.SetNextControlName`에 Base/Factor/Offset 구분자와 StatDefName을 결합한 고유 이름을 지정한다. 같은 행에서 입력 필드의 키보드 포커스가 섞이지 않도록 유지한다.
+- 활성화된 Base/Factor/Offset 항목 수를 표시한다.
 - Stat Bases/Factor/Offset, UseCustomCost, CustomCostMaterials, ApparelTags, TradeTags, BodyPartGroupNames는 선택 의류마다 다른 값이 아니라 생성되는 모든 복제 의류에 공통 적용되는 전역 설정이다.
 - TradeTags는 추가 태그 목록이며 기본값은 빈 목록(전체 미선택)이다. CloneThingDef가 원본 ThingDef.tradeTags를 복사하므로 원본 태그는 유지되고, 사용자가 TradeTags 설정에서 직접 체크한 태그만 추가된다. 기본 설정 초기화에서 모든 발견 태그를 자동으로 선택하거나 새로 발견된 태그를 자동 추가하지 않는다. 이전 버전의 자동 전체 선택 상태만 1회 마이그레이션하며, 기존 사용자 선택/사용자 지정 태그는 가능한 한 보존한다.
-- Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다.
+- Stat Bases는 ThingDef.statBases에 직접 저장한다. Stat Factor는 RimWorld 1.7에서 네이티브 의류 필드가 아니므로 기존 ApparelStatFactorsExtension과 Harmony 패치를 유지한다. 통합 UI는 저장 구조를 바꾸지 않고 각 StatDefName에 해당하는 세 설정 객체를 한 행에 연결해 표시한다.
 - StatSettingsWindow의 Trade Tags와 Covered Body Parts 체크 목록에는 각 목록별 `전체 선택` / `전체 해제` 버튼을 둔다. Apparel Tags는 수동 입력 태그 목록이므로 개별 추가/삭제 UI를 유지한다.
 
 ## 주요 파일
@@ -90,7 +94,7 @@
 | Source/Patches/StorageSettings_ClonedApparelFilterPatch.cs | 기존 저장소 필터에 원본 의류의 허용 상태를 복제하고 복제 의류별 개별 차단 상태를 저장 |
 | Source/Initialization/ApparelDefBootstrap.cs | Def 로딩 후 저장 설정을 바탕으로 복제 Def 생성 |
 | Source/UI/ApparelClonerWindow.cs | 2단 전체 화면 UI, 필터 및 의류 선택 |
-| Source/UI/StatSettingsWindow.cs | 전체 화면 Stat Bases/Factor/Offset 및 의류 공통 설정 관리 |
+| Source/UI/StatSettingsWindow.cs | 모드 목록 + 단일 StatDef 테이블(Base/Factor/Offset) + 3개 태그 패널을 1:4:1:1:1 비율로 표시 |
 
 ## 구현상 중요한 점
 
