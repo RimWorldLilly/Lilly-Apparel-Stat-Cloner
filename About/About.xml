@@ -66,7 +66,7 @@ A global preset stores apparel selection, name prefix/suffix, stat values, tags,
 
 Settings are stored in Mod Settings. Cloned apparel Defs and recipes are created at game startup, so restart the game after changing settings. Existing Defs are never overwritten when a generated DefName conflicts. Harmony is required.
 
-More details &amp; source code: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner#readme
+More details & source code: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner#readme
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.16.44</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.16.45</modVersion>
 </ModMetaData>
