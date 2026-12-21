@@ -72,6 +72,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     ApplyRecipeUserOverride(clone, settings);
                     ApplyWorkAmount(clone, settings);
                     ApplyCosts(clone, settings);
+                    ApplyStuffSettings(clone, settings);
                     PrepareApparelProperties(clone);
 
                     clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
@@ -230,6 +231,9 @@ namespace Lilly.ApparelStatCloner.Generation
             clone.thingCategories = source.thingCategories == null
                 ? new List<ThingCategoryDef>() : new List<ThingCategoryDef>(source.thingCategories);
             clone.costList = CloneCostList(source.costList);
+            clone.costListForDifficulty = CloneCostListForDifficulty(source.costListForDifficulty);
+            clone.stuffCategories = source.stuffCategories == null
+                ? new List<StuffCategoryDef>() : new List<StuffCategoryDef>(source.stuffCategories);
             clone.recipeMaker = CloneRecipeMaker(source.recipeMaker);
             clone.modExtensions = source.modExtensions == null ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
 
@@ -241,6 +245,15 @@ namespace Lilly.ApparelStatCloner.Generation
                 ? new List<ApparelLayerDef>() : new List<ApparelLayerDef>(source.apparel.layers);
             clone.apparel.forceEyesVisibleForRotations = source.apparel.forceEyesVisibleForRotations == null
                 ? new List<int>() : new List<int>(source.apparel.forceEyesVisibleForRotations);
+            return clone;
+        }
+
+        private static CostListForDifficulty CloneCostListForDifficulty(CostListForDifficulty source)
+        {
+            if (source == null) return null;
+
+            var clone = (CostListForDifficulty)MemberwiseCloneMethod.Invoke(source, null);
+            clone.costList = CloneCostList(source.costList);
             return clone;
         }
 
@@ -407,6 +420,49 @@ namespace Lilly.ApparelStatCloner.Generation
             // RecipeDefGenerator copies RecipeMakerProperties.workAmount to the generated recipe.
             // Only the cloned apparel's recipe maker is changed; the source Def remains untouched.
             clone.recipeMaker.workAmount = Math.Max(1, settings.CustomWorkAmount);
+        }
+
+        private static void ApplyStuffSettings(ThingDef clone, ApparelClonerSettings settings)
+        {
+            if (settings.UseCustomCostStuffCount)
+            {
+                int count = Math.Max(0, settings.CustomCostStuffCount);
+                clone.costStuffCount = count;
+
+                // BuildableDef.CostStuffCount can prefer the difficulty-specific value.
+                // Keep that override independent from the source and apply the same custom count.
+                if (clone.costListForDifficulty != null)
+                    clone.costListForDifficulty.costStuffCount = count;
+            }
+
+            if (settings.UseCustomStuffCategories)
+            {
+                var categories = new List<StuffCategoryDef>();
+                foreach (string defName in settings.CustomStuffCategoryDefNames ?? Enumerable.Empty<string>())
+                {
+                    StuffCategoryDef category = DefDatabase<StuffCategoryDef>.GetNamedSilentFail(defName);
+                    if (category == null)
+                    {
+                        Log.Warning("[Lilly Apparel Stat Cloner] StuffCategoryDef를 찾지 못했습니다: " + defName
+                            + " (" + clone.defName + ")");
+                        continue;
+                    }
+                    if (!categories.Contains(category))
+                        categories.Add(category);
+                }
+
+                if (settings.CustomStuffCategoryDefNames != null
+                    && settings.CustomStuffCategoryDefNames.Count > 0 && categories.Count == 0)
+                {
+                    Log.Warning("[Lilly Apparel Stat Cloner] 유효한 Stuff 카테고리가 없어 원본 카테고리를 유지합니다: "
+                        + clone.defName);
+                    return;
+                }
+
+                clone.stuffCategories = categories;
+                // RecipeDefGenerator derives the translated summary from stuffCategories when null.
+                clone.stuffCategorySummary = null;
+            }
         }
 
         private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)

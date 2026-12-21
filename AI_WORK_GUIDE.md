@@ -26,6 +26,8 @@
 - DefName 문자열은 ASCII 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
 - 제작 비용은 모드 옵션에서 관리한다. `UseCustomCost`가 켜지면 `CustomCostMaterials` 목록의 ThingDefName과 개별 수량으로 costList를 대체한다. 기본 목록은 Cloth 1개이며 원본 비용 상속도 선택할 수 있다.
 - 제작 작업량도 모드 옵션에서 관리한다. `UseCustomWorkAmount`가 꺼져 있으면 원본 `recipeMaker.workAmount`를 유지하고, 켜져 있으면 `CustomWorkAmount`의 1 이상의 정수값을 복제 의류의 `RecipeMakerProperties.workAmount`에 적용한다. 원본 Def는 수정하지 않으며 `recipeMaker`가 없는 의류에는 적용하지 않는다.
+- `costStuffCount`는 `UseCustomCostStuffCount`를 켜면 `CustomCostStuffCount`의 0 이상의 정수값을 적용한다. 기본값은 75이며, 원본 상속을 선택할 수 있다.
+- `stuffCategories`는 `UseCustomStuffCategories`를 켜면 `CustomStuffCategoryDefNames`에 저장된 여러 `StuffCategoryDef`를 복제 Def에 적용한다. 기본값은 Fabric과 Leathery이며, 모드 옵션에서 전체 선택/해제 및 개별 체크가 가능하다. 사용자가 모든 카테고리를 해제한 경우 빈 목록을 의도적으로 적용한다. 원본 상속을 선택하면 원본 목록을 유지한다.
 - 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 - 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
@@ -98,13 +100,13 @@
 
 | 경로 | 역할 |
 |---|---|
-| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 제작 비용·작업량 및 레시피 제작대 설정 |
-| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 및 작업량을 포함한 전체 프리셋 목록 저장 |
+| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 제작 비용·작업량·Stuff 속성 및 레시피 제작대 설정 |
+| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정, 제작 작업량 및 Stuff 속성 설정 저장 |
 | Source/Settings/GlobalSettingsPreset.cs | 메인 옵션과 모든 설정창의 현재 활성 설정을 담는 전체 프리셋 스냅샷 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
 | Source/Settings/StatValueSetting.cs | StatDef별 Stat Bases/Factor/Offset 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
-| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 레시피 작업량·제작대 설정 적용, 속성별 독립 리스트 구성 및 DefDatabase 등록 |
+| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 레시피 작업량, costStuffCount, stuffCategories 및 제작대 설정 적용 후 DefDatabase 등록 |
 | Patches/WorkGiverDef_ApparelClothingTable.xml | DoBillsMakeApparel의 fixedBillGiverDefs에 전용 의류 제작대 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |

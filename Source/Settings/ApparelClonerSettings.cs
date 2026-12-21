@@ -47,6 +47,10 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<ApparelCostSetting> CustomCostMaterials;
         public bool UseCustomWorkAmount;
         public int CustomWorkAmount = 1000;
+        public bool UseCustomCostStuffCount = true;
+        public int CustomCostStuffCount = 75;
+        public bool UseCustomStuffCategories = true;
+        public List<string> CustomStuffCategoryDefNames;
         public bool ReplaceThingCategoriesWithLillyCostumesCategory;
         public RecipeUserEditMode RecipeUserMode = RecipeUserEditMode.KeepOriginal;
         public List<string> RecipeUserDefNames;
@@ -54,6 +58,7 @@ namespace Lilly.ApparelStatCloner.Settings
         private bool defaultsInitialized;
         private bool tradeTagsDefaultSelectionMigrated;
         private bool recipeWorkTableDefaultInitialized;
+        private bool stuffCategoryDefaultsInitialized;
 
         public string EffectiveDefNamePrefix
         {
@@ -95,6 +100,11 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
             Scribe_Values.Look(ref UseCustomWorkAmount, "useCustomWorkAmount", false);
             Scribe_Values.Look(ref CustomWorkAmount, "customWorkAmount", 1000);
+            Scribe_Values.Look(ref UseCustomCostStuffCount, "useCustomCostStuffCount", true);
+            Scribe_Values.Look(ref CustomCostStuffCount, "customCostStuffCount", 75);
+            Scribe_Values.Look(ref UseCustomStuffCategories, "useCustomStuffCategories", true);
+            Scribe_Collections.Look(ref CustomStuffCategoryDefNames, "customStuffCategoryDefNames", LookMode.Value);
+            Scribe_Values.Look(ref stuffCategoryDefaultsInitialized, "stuffCategoryDefaultsInitialized", false);
             Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
                 "replaceThingCategoriesWithLillyCostumesCategory", false);
             Scribe_Collections.Look(ref RecipeUserDefNames, "recipeUserDefNames", LookMode.Value);
@@ -120,6 +130,24 @@ namespace Lilly.ApparelStatCloner.Settings
             GlobalSettingsPresets ??= new List<GlobalSettingsPreset>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
             RecipeUserDefNames ??= new List<string>();
+            CustomStuffCategoryDefNames ??= new List<string>();
+            if (CustomCostStuffCount < 0)
+                CustomCostStuffCount = 75;
+
+            // Seed the requested default stuff categories only after their Defs are available.
+            // The initialized flag prevents an intentionally empty user selection from being reset.
+            if (!stuffCategoryDefaultsInitialized
+                && DefDatabase<StuffCategoryDef>.AllDefsListForReading.Count > 0)
+            {
+                if (CustomStuffCategoryDefNames.Count == 0)
+                {
+                    if (DefDatabase<StuffCategoryDef>.GetNamedSilentFail("Fabric") != null)
+                        CustomStuffCategoryDefNames.Add("Fabric");
+                    if (DefDatabase<StuffCategoryDef>.GetNamedSilentFail("Leathery") != null)
+                        CustomStuffCategoryDefNames.Add("Leathery");
+                }
+                stuffCategoryDefaultsInitialized = true;
+            }
             // Preselect the bundled tailoring bench once; do not override later user choices.
             if (!recipeWorkTableDefaultInitialized
                 && DefDatabase<ThingDef>.GetNamedSilentFail("Lilly_ClothingTable") != null)
@@ -195,6 +223,7 @@ namespace Lilly.ApparelStatCloner.Settings
             RemoveEmptyAndDuplicateStrings(DisabledBodyPartGroupNames);
             RemoveEmptyAndDuplicateStrings(SelectedThingDefNames);
             RemoveEmptyAndDuplicateStrings(RecipeUserDefNames);
+            RemoveEmptyAndDuplicateStrings(CustomStuffCategoryDefNames);
             FilterPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
             StatSettingsPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name));
             CategoryStatSettingsPresets.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Name)

@@ -23,6 +23,8 @@ namespace Lilly.ApparelStatCloner
         private string globalPresetName = string.Empty;
         private string selectedGlobalPresetName = string.Empty;
         private string workAmountBuffer = string.Empty;
+        private string costStuffCountBuffer = string.Empty;
+        private List<StuffCategoryDef> availableStuffCategories;
 
         public static LillyApparelStatClonerMod Instance { get; private set; }
         public ApparelClonerSettings Settings { get; }
@@ -55,6 +57,9 @@ namespace Lilly.ApparelStatCloner
             estimatedHeight += 245f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
+            estimatedHeight += 150f;
+            if (Settings.UseCustomStuffCategories)
+                estimatedHeight += GetAvailableStuffCategories().Count * 25f + 65f;
             // Reserve the vertical scrollbar gutter inside the content width. Widgets use
             // viewRect.width for their right edge, so using area.width lets the scrollbar
             // overlap the final 15-20 pixels of buttons, labels and text fields.
@@ -257,6 +262,110 @@ namespace Lilly.ApparelStatCloner
                     "선택한 원본 의류의 제작 재료와 수량을 그대로 사용합니다.");
             }
 
+            y += 30f;
+            Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 Stuff 설정");
+            y += 27f;
+
+            bool useCustomCostStuffCount = Settings.UseCustomCostStuffCount;
+            Rect stuffCountToggleRect = new Rect(0f, y, viewRect.width, 25f);
+            Widgets.CheckboxLabeled(stuffCountToggleRect,
+                "costStuffCount 직접 설정 (원본 값 상속 해제)", ref useCustomCostStuffCount);
+            if (useCustomCostStuffCount != Settings.UseCustomCostStuffCount)
+            {
+                Settings.UseCustomCostStuffCount = useCustomCostStuffCount;
+                WriteSettings();
+            }
+            y += 27f;
+
+            if (Settings.UseCustomCostStuffCount)
+            {
+                Widgets.Label(new Rect(0f, y, 150f, 24f), "costStuffCount");
+                Rect stuffCountRect = new Rect(154f, y, Mathf.Max(80f, viewRect.width - 154f), 24f);
+                if (string.IsNullOrEmpty(costStuffCountBuffer))
+                    costStuffCountBuffer = Settings.CustomCostStuffCount.ToString(CultureInfo.InvariantCulture);
+                GUI.SetNextControlName("LillyApparelStatCloner_CostStuffCount");
+                string changedStuffCount = Widgets.TextField(stuffCountRect, costStuffCountBuffer);
+                if (changedStuffCount != costStuffCountBuffer)
+                {
+                    costStuffCountBuffer = changedStuffCount;
+                    if (int.TryParse(changedStuffCount, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                            out int stuffCount) && stuffCount >= 0
+                        && stuffCount != Settings.CustomCostStuffCount)
+                    {
+                        Settings.CustomCostStuffCount = stuffCount;
+                        WriteSettings();
+                    }
+                }
+                TooltipHandler.TipRegion(stuffCountRect,
+                    "복제 의류의 costStuffCount 값입니다. 0 이상의 정수를 입력합니다. 기본값은 75입니다.");
+                y += 29f;
+            }
+
+            bool useCustomStuffCategories = Settings.UseCustomStuffCategories;
+            Rect stuffCategoriesToggleRect = new Rect(0f, y, viewRect.width, 25f);
+            Widgets.CheckboxLabeled(stuffCategoriesToggleRect,
+                "stuffCategories 직접 설정 (원본 목록 상속 해제)", ref useCustomStuffCategories);
+            if (useCustomStuffCategories != Settings.UseCustomStuffCategories)
+            {
+                Settings.UseCustomStuffCategories = useCustomStuffCategories;
+                WriteSettings();
+            }
+            y += 27f;
+
+            if (Settings.UseCustomStuffCategories)
+            {
+                List<StuffCategoryDef> categories = GetAvailableStuffCategories();
+                float actionGap = 4f;
+                float actionWidth = (viewRect.width - actionGap) / 2f;
+                if (Widgets.ButtonText(new Rect(0f, y, actionWidth, 25f), "Stuff 카테고리 전체 선택"))
+                {
+                    Settings.CustomStuffCategoryDefNames.Clear();
+                    Settings.CustomStuffCategoryDefNames.AddRange(categories.Select(category => category.defName));
+                    WriteSettings();
+                }
+                if (Widgets.ButtonText(new Rect(actionWidth + actionGap, y, actionWidth, 25f), "전체 해제"))
+                {
+                    Settings.CustomStuffCategoryDefNames.Clear();
+                    WriteSettings();
+                }
+                y += 28f;
+
+                if (categories.Count == 0)
+                {
+                    Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                        "현재 로드된 StuffCategoryDef가 없습니다.");
+                    y += 25f;
+                }
+                else
+                {
+                    foreach (StuffCategoryDef category in categories)
+                    {
+                        bool selected = Settings.CustomStuffCategoryDefNames.Contains(category.defName);
+                        Rect categoryRect = new Rect(0f, y, viewRect.width, 24f);
+                        Widgets.CheckboxLabeled(categoryRect,
+                            category.LabelCap.ToString() + " [" + category.defName + "]", ref selected);
+                        if (selected && !Settings.CustomStuffCategoryDefNames.Contains(category.defName))
+                        {
+                            Settings.CustomStuffCategoryDefNames.Add(category.defName);
+                            WriteSettings();
+                        }
+                        else if (!selected && Settings.CustomStuffCategoryDefNames.Contains(category.defName))
+                        {
+                            Settings.CustomStuffCategoryDefNames.Remove(category.defName);
+                            WriteSettings();
+                        }
+                        y += 25f;
+                    }
+                }
+
+                if (Settings.CustomStuffCategoryDefNames.Count == 0)
+                {
+                    Widgets.Label(new Rect(0f, y, viewRect.width, 38f),
+                        "선택한 Stuff 카테고리가 없습니다. 이 설정을 적용하면 복제 의류에 Stuff 재료를 사용할 수 없습니다.");
+                    y += 40f;
+                }
+            }
+
             Widgets.EndScrollView();
         }
 
@@ -355,6 +464,7 @@ namespace Lilly.ApparelStatCloner
             Settings.EnsureDefaults();
             costCountBuffers.Clear();
             workAmountBuffer = Settings.CustomWorkAmount.ToString(CultureInfo.InvariantCulture);
+            costStuffCountBuffer = Settings.CustomCostStuffCount.ToString(CultureInfo.InvariantCulture);
 
             globalPresetName = preset.Name;
             selectedGlobalPresetName = preset.Name;
@@ -433,6 +543,20 @@ namespace Lilly.ApparelStatCloner
             }
 
             WriteSettings();
+        }
+
+        private List<StuffCategoryDef> GetAvailableStuffCategories()
+        {
+            if (availableStuffCategories == null)
+            {
+                availableStuffCategories = DefDatabase<StuffCategoryDef>.AllDefsListForReading
+                    .Where(def => def != null)
+                    .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(def => def.defName, StringComparer.Ordinal)
+                    .ToList();
+            }
+
+            return availableStuffCategories;
         }
 
         private List<ThingDef> GetAvailableCostMaterials()

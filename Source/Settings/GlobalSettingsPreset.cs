@@ -27,6 +27,10 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<ApparelCostSetting> CustomCostMaterials = new List<ApparelCostSetting>();
         public bool UseCustomWorkAmount;
         public int CustomWorkAmount = 1000;
+        public bool UseCustomCostStuffCount;
+        public int CustomCostStuffCount = 75;
+        public bool UseCustomStuffCategories;
+        public List<string> CustomStuffCategoryDefNames = new List<string>();
         public bool ReplaceThingCategoriesWithLillyCostumesCategory;
         public RecipeUserEditMode RecipeUserMode = RecipeUserEditMode.KeepOriginal;
         public List<string> RecipeUserDefNames = new List<string>();
@@ -50,6 +54,10 @@ namespace Lilly.ApparelStatCloner.Settings
             CustomCostMaterials = CloneCosts(settings.CustomCostMaterials);
             UseCustomWorkAmount = settings.UseCustomWorkAmount;
             CustomWorkAmount = settings.CustomWorkAmount;
+            UseCustomCostStuffCount = settings.UseCustomCostStuffCount;
+            CustomCostStuffCount = settings.CustomCostStuffCount;
+            UseCustomStuffCategories = settings.UseCustomStuffCategories;
+            CustomStuffCategoryDefNames = CloneStrings(settings.CustomStuffCategoryDefNames);
             ReplaceThingCategoriesWithLillyCostumesCategory = settings.ReplaceThingCategoriesWithLillyCostumesCategory;
             RecipeUserMode = settings.RecipeUserMode;
             RecipeUserDefNames = CloneStrings(settings.RecipeUserDefNames);
@@ -73,6 +81,10 @@ namespace Lilly.ApparelStatCloner.Settings
             ReplaceCosts(settings.CustomCostMaterials, CustomCostMaterials);
             settings.UseCustomWorkAmount = UseCustomWorkAmount;
             settings.CustomWorkAmount = CustomWorkAmount > 0 ? CustomWorkAmount : 1000;
+            settings.UseCustomCostStuffCount = UseCustomCostStuffCount;
+            settings.CustomCostStuffCount = CustomCostStuffCount >= 0 ? CustomCostStuffCount : 75;
+            settings.UseCustomStuffCategories = UseCustomStuffCategories;
+            ReplaceStrings(settings.CustomStuffCategoryDefNames, CustomStuffCategoryDefNames);
             settings.ReplaceThingCategoriesWithLillyCostumesCategory =
                 ReplaceThingCategoriesWithLillyCostumesCategory;
             settings.RecipeUserMode = RecipeUserMode;
@@ -97,6 +109,10 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
             Scribe_Values.Look(ref UseCustomWorkAmount, "useCustomWorkAmount", false);
             Scribe_Values.Look(ref CustomWorkAmount, "customWorkAmount", 1000);
+            Scribe_Values.Look(ref UseCustomCostStuffCount, "useCustomCostStuffCount", false);
+            Scribe_Values.Look(ref CustomCostStuffCount, "customCostStuffCount", 75);
+            Scribe_Values.Look(ref UseCustomStuffCategories, "useCustomStuffCategories", false);
+            Scribe_Collections.Look(ref CustomStuffCategoryDefNames, "customStuffCategoryDefNames", LookMode.Value);
             Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
                 "replaceThingCategoriesWithLillyCostumesCategory", false);
             Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", RecipeUserEditMode.KeepOriginal);
@@ -112,6 +128,7 @@ namespace Lilly.ApparelStatCloner.Settings
             BodyPartGroupNames ??= new List<string>();
             DisabledBodyPartGroupNames ??= new List<string>();
             CustomCostMaterials ??= new List<ApparelCostSetting>();
+            CustomStuffCategoryDefNames ??= new List<string>();
             RecipeUserDefNames ??= new List<string>();
         }
 
