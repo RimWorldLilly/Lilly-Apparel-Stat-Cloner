@@ -18,13 +18,14 @@
 
 - 의류 설정, 스탯 설정, 제작대 설정 버튼을 같은 줄에 나란히 배치한다.
 - 각 서브창 프리셋은 독립적으로 저장한다. 의류는 기존 FilterPresets, 스탯은 StatSettingsPresets, 제작대는 RecipeWorkTablePresets를 사용한다.
-- 메인 옵션창에 전체 설정 프리셋을 제공한다. GlobalSettingsPresets에 현재 선택 의류, DefName/Label 문자열, StatBase/Factor/Offset, Apparel/Trade Tags, Covered Body Parts, 제작 비용, 카테고리 교체 옵션, RecipeUserMode 및 RecipeUserDefNames를 스냅샷으로 저장한다. 개별 서브창 프리셋 컬렉션은 전체 스냅샷에 포함하지 않고 보존한다.
+- 메인 옵션창에 전체 설정 프리셋을 제공한다. GlobalSettingsPresets에 현재 선택 의류, DefName/Label 문자열, StatBase/Factor/Offset, Apparel/Trade Tags, Covered Body Parts, 제작 비용, 제작 작업량 모드/값, 카테고리 교체 옵션, RecipeUserMode 및 RecipeUserDefNames를 스냅샷으로 저장한다. 개별 서브창 프리셋 컬렉션은 전체 스냅샷에 포함하지 않고 보존한다.
 - 모드 옵션 메인창은 세로 스크롤바 너비 20px를 콘텐츠 너비에서 제외한다. 버튼·라벨·입력칸은 `viewRect.width`를 기준으로 배치해 스크롤바 아래로 겹치지 않게 한다.
 - 버튼 아래에 모드의 목적과 재시작 반영 안내를 표시한다.
 - DefName 앞에 붙일 문자열 입력을 제공한다. 기본값은 LillyApparelStatCloner_다.
 - Label 뒤에 붙일 문자열 입력을 제공한다. 기본값은 공백-하이픈-공백 Lilly Copy다.
 - DefName 문자열은 ASCII 영문자, 숫자, 밑줄만 결과에 반영한다. Label 문자열은 입력한 그대로 사용한다.
 - 제작 비용은 모드 옵션에서 관리한다. `UseCustomCost`가 켜지면 `CustomCostMaterials` 목록의 ThingDefName과 개별 수량으로 costList를 대체한다. 기본 목록은 Cloth 1개이며 원본 비용 상속도 선택할 수 있다.
+- 제작 작업량도 모드 옵션에서 관리한다. `UseCustomWorkAmount`가 꺼져 있으면 원본 `recipeMaker.workAmount`를 유지하고, 켜져 있으면 `CustomWorkAmount`의 1 이상의 정수값을 복제 의류의 `RecipeMakerProperties.workAmount`에 적용한다. 원본 Def는 수정하지 않으며 `recipeMaker`가 없는 의류에는 적용하지 않는다.
 - 재료 선택지는 Item ThingDef 중 의류가 아니고 equipmentType이 None인 항목이다. 같은 재료를 중복 추가하지 않으며 개별 수량은 1 이상의 정수다.
 - 구버전 저장 데이터의 `useFixedClothCost`는 새 `useCustomCost`의 기본값으로 사용해 기존 원본 비용 상속 설정을 보존한다.
 - 모드 옵션의 `ReplaceThingCategoriesWithLillyCostumesCategory`가 켜지면 복제 ThingDef의 `thingCategories`를 `Lilly_Costumes_Category` 하나만 담은 새 리스트로 교체한다. 원본 Def는 변경하지 않는다. 카테고리 Def가 없으면 경고하고 원본 복제 목록을 유지한다. 기본값은 꺼짐이다.
@@ -97,13 +98,13 @@
 
 | 경로 | 역할 |
 |---|---|
-| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 레시피 제작대 및 제작 비용 설정 |
-| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 및 전체 프리셋 목록 저장 |
+| Source/LillyApparelStatClonerMod.cs | 모드 옵션 UI, 이름 접두사/접미사, 제작 비용·작업량 및 레시피 제작대 설정 |
+| Source/Settings/ApparelClonerSettings.cs | DefName/Label 문자열, 전역 설정 및 작업량을 포함한 전체 프리셋 목록 저장 |
 | Source/Settings/GlobalSettingsPreset.cs | 메인 옵션과 모든 설정창의 현재 활성 설정을 담는 전체 프리셋 스냅샷 |
 | Source/Settings/ApparelFilterPreset.cs | 필터 조합 저장 객체 |
 | Source/Settings/StatValueSetting.cs | StatDef별 Stat Bases/Factor/Offset 사용 여부와 숫자 저장 |
 | Source/Settings/ApparelCostSetting.cs | 제작 재료 ThingDefName과 개별 수량 저장 |
-| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 속성별 독립 리스트 구성, 레시피 제작대 설정 적용, DefDatabase 등록 |
+| Source/Generation/ApparelDefGenerator.cs | 의류 ThingDef 복제, 레시피 작업량·제작대 설정 적용, 속성별 독립 리스트 구성 및 DefDatabase 등록 |
 | Patches/WorkGiverDef_ApparelClothingTable.xml | DoBillsMakeApparel의 fixedBillGiverDefs에 전용 의류 제작대 등록 |
 | Source/Generation/ApparelTradeTagUtility.cs | 상인 StockGenerator에서 Trade Tags 수집 |
 | Source/Defs/ApparelStatFactorsExtension.cs | 의류 Stat Factor 저장 |

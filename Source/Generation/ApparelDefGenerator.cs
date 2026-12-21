@@ -70,6 +70,7 @@ namespace Lilly.ApparelStatCloner.Generation
                     ApplyBodyPartGroups(clone, settings);
                     ApplyThingCategoryOverride(clone, settings);
                     ApplyRecipeUserOverride(clone, settings);
+                    ApplyWorkAmount(clone, settings);
                     ApplyCosts(clone, settings);
                     PrepareApparelProperties(clone);
 
@@ -396,6 +397,16 @@ namespace Lilly.ApparelStatCloner.Generation
                     }
                     return;
             }
+        }
+
+        private static void ApplyWorkAmount(ThingDef clone, ApparelClonerSettings settings)
+        {
+            if (!settings.UseCustomWorkAmount || clone.recipeMaker == null)
+                return;
+
+            // RecipeDefGenerator copies RecipeMakerProperties.workAmount to the generated recipe.
+            // Only the cloned apparel's recipe maker is changed; the source Def remains untouched.
+            clone.recipeMaker.workAmount = Math.Max(1, settings.CustomWorkAmount);
         }
 
         private static void ApplyCosts(ThingDef clone, ApparelClonerSettings settings)

@@ -22,6 +22,7 @@ namespace Lilly.ApparelStatCloner
             new Dictionary<string, string>(StringComparer.Ordinal);
         private string globalPresetName = string.Empty;
         private string selectedGlobalPresetName = string.Empty;
+        private string workAmountBuffer = string.Empty;
 
         public static LillyApparelStatClonerMod Instance { get; private set; }
         public ApparelClonerSettings Settings { get; }
@@ -49,7 +50,7 @@ namespace Lilly.ApparelStatCloner
             Settings.EnsureDefaults();
 
             Rect area = inRect.ContractedBy(4f);
-            float estimatedHeight = 360f;
+            float estimatedHeight = 490f;
             estimatedHeight += 42f;
             estimatedHeight += 245f;
             if (Settings.UseCustomCost)
@@ -126,6 +127,56 @@ namespace Lilly.ApparelStatCloner
             Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
                 "레시피 제작대 모드, 제작대 선택 및 프리셋은 [제작대 설정] 창에서 관리합니다.");
             y += 30f;
+
+            Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 제작 작업량");
+            y += 27f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "원본 의류 작업량 상속", !Settings.UseCustomWorkAmount))
+            {
+                Settings.UseCustomWorkAmount = false;
+                WriteSettings();
+            }
+            y += 25f;
+            if (Widgets.RadioButtonLabeled(new Rect(0f, y, viewRect.width, 24f),
+                "직접 설정한 작업량 사용", Settings.UseCustomWorkAmount))
+            {
+                Settings.UseCustomWorkAmount = true;
+                WriteSettings();
+            }
+            y += 25f;
+
+            if (Settings.UseCustomWorkAmount)
+            {
+                Widgets.Label(new Rect(0f, y, 150f, 24f), "제작 작업량 (정수)");
+                Rect workAmountRect = new Rect(154f, y, Mathf.Max(80f, viewRect.width - 154f), 24f);
+                if (string.IsNullOrEmpty(workAmountBuffer))
+                    workAmountBuffer = Settings.CustomWorkAmount.ToString(CultureInfo.InvariantCulture);
+                GUI.SetNextControlName("LillyApparelStatCloner_WorkAmount");
+                string changedWorkAmount = Widgets.TextField(workAmountRect, workAmountBuffer);
+                if (changedWorkAmount != workAmountBuffer)
+                {
+                    workAmountBuffer = changedWorkAmount;
+                    if (int.TryParse(changedWorkAmount, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                            out int workAmount) && workAmount > 0
+                        && workAmount != Settings.CustomWorkAmount)
+                    {
+                        Settings.CustomWorkAmount = workAmount;
+                        WriteSettings();
+                    }
+                }
+                TooltipHandler.TipRegion(workAmountRect,
+                    "복제 의류 레시피에 적용할 작업량입니다. 1 이상의 정수를 입력합니다. 값이 클수록 더 많은 제작 작업이 필요합니다.");
+                y += 28f;
+                Widgets.Label(new Rect(0f, y, viewRect.width, 38f),
+                    "원본 의류 Def는 변경하지 않습니다. 원본에 recipeMaker가 없는 의류에는 작업량 설정이 적용되지 않습니다.");
+                y += 42f;
+            }
+            else
+            {
+                Widgets.Label(new Rect(0f, y, viewRect.width, 24f),
+                    "원본 의류의 recipeMaker.workAmount를 그대로 사용합니다.");
+                y += 28f;
+            }
 
             Widgets.Label(new Rect(0f, y, viewRect.width, 25f), "복제 의류 제작 비용");
             y += 27f;
@@ -303,6 +354,7 @@ namespace Lilly.ApparelStatCloner
             preset.ApplyTo(Settings);
             Settings.EnsureDefaults();
             costCountBuffers.Clear();
+            workAmountBuffer = Settings.CustomWorkAmount.ToString(CultureInfo.InvariantCulture);
 
             globalPresetName = preset.Name;
             selectedGlobalPresetName = preset.Name;

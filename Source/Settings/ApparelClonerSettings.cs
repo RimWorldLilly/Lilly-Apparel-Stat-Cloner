@@ -45,6 +45,8 @@ namespace Lilly.ApparelStatCloner.Settings
         private bool legacyUseFixedClothCost = true;
         public bool UseCustomCost = true;
         public List<ApparelCostSetting> CustomCostMaterials;
+        public bool UseCustomWorkAmount;
+        public int CustomWorkAmount = 1000;
         public bool ReplaceThingCategoriesWithLillyCostumesCategory;
         public RecipeUserEditMode RecipeUserMode = RecipeUserEditMode.KeepOriginal;
         public List<string> RecipeUserDefNames;
@@ -91,6 +93,8 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Values.Look(ref legacyUseFixedClothCost, "useFixedClothCost", true);
             Scribe_Values.Look(ref UseCustomCost, "useCustomCost", legacyUseFixedClothCost);
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
+            Scribe_Values.Look(ref UseCustomWorkAmount, "useCustomWorkAmount", false);
+            Scribe_Values.Look(ref CustomWorkAmount, "customWorkAmount", 1000);
             Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
                 "replaceThingCategoriesWithLillyCostumesCategory", false);
             Scribe_Collections.Look(ref RecipeUserDefNames, "recipeUserDefNames", LookMode.Value);
@@ -139,6 +143,8 @@ namespace Lilly.ApparelStatCloner.Settings
             }
 
             CustomCostMaterials.RemoveAll(entry => entry == null || entry.Count <= 0);
+            if (CustomWorkAmount <= 0)
+                CustomWorkAmount = 1000;
 
             if (!defaultsInitialized)
             {

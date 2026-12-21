@@ -25,6 +25,8 @@ namespace Lilly.ApparelStatCloner.Settings
         public List<string> DisabledBodyPartGroupNames = new List<string>();
         public bool UseCustomCost = true;
         public List<ApparelCostSetting> CustomCostMaterials = new List<ApparelCostSetting>();
+        public bool UseCustomWorkAmount;
+        public int CustomWorkAmount = 1000;
         public bool ReplaceThingCategoriesWithLillyCostumesCategory;
         public RecipeUserEditMode RecipeUserMode = RecipeUserEditMode.KeepOriginal;
         public List<string> RecipeUserDefNames = new List<string>();
@@ -46,6 +48,8 @@ namespace Lilly.ApparelStatCloner.Settings
             DisabledBodyPartGroupNames = CloneStrings(settings.DisabledBodyPartGroupNames);
             UseCustomCost = settings.UseCustomCost;
             CustomCostMaterials = CloneCosts(settings.CustomCostMaterials);
+            UseCustomWorkAmount = settings.UseCustomWorkAmount;
+            CustomWorkAmount = settings.CustomWorkAmount;
             ReplaceThingCategoriesWithLillyCostumesCategory = settings.ReplaceThingCategoriesWithLillyCostumesCategory;
             RecipeUserMode = settings.RecipeUserMode;
             RecipeUserDefNames = CloneStrings(settings.RecipeUserDefNames);
@@ -67,6 +71,8 @@ namespace Lilly.ApparelStatCloner.Settings
             ReplaceStrings(settings.DisabledBodyPartGroupNames, DisabledBodyPartGroupNames);
             settings.UseCustomCost = UseCustomCost;
             ReplaceCosts(settings.CustomCostMaterials, CustomCostMaterials);
+            settings.UseCustomWorkAmount = UseCustomWorkAmount;
+            settings.CustomWorkAmount = CustomWorkAmount > 0 ? CustomWorkAmount : 1000;
             settings.ReplaceThingCategoriesWithLillyCostumesCategory =
                 ReplaceThingCategoriesWithLillyCostumesCategory;
             settings.RecipeUserMode = RecipeUserMode;
@@ -89,6 +95,8 @@ namespace Lilly.ApparelStatCloner.Settings
             Scribe_Collections.Look(ref DisabledBodyPartGroupNames, "disabledBodyPartGroupNames", LookMode.Value);
             Scribe_Values.Look(ref UseCustomCost, "useCustomCost", true);
             Scribe_Collections.Look(ref CustomCostMaterials, "customCostMaterials", LookMode.Deep);
+            Scribe_Values.Look(ref UseCustomWorkAmount, "useCustomWorkAmount", false);
+            Scribe_Values.Look(ref CustomWorkAmount, "customWorkAmount", 1000);
             Scribe_Values.Look(ref ReplaceThingCategoriesWithLillyCostumesCategory,
                 "replaceThingCategoriesWithLillyCostumesCategory", false);
             Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", RecipeUserEditMode.KeepOriginal);
