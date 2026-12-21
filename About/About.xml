@@ -4,6 +4,7 @@
   <packageId>Lilly.ApparelStatCloner</packageId>
   <author>Lilly</author>
   <url>https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner</url>
+  <modIconPath>Lilly_64</modIconPath>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
