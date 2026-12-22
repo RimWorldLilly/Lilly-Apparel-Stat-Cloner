@@ -38,7 +38,7 @@ RimWorld 1.7 전용 의류 복제 및 스탯 설정 모드입니다.
 Apparel Tags는 직접 추가·수정·삭제할 수 있습니다. Trade Tags는 복제 의류에 더할 태그를 선택하며 원본 의류에 이미 있던 Trade Tags는 유지됩니다. Covered Body Parts에서는 복제 의류가 덮는 신체 부위를 선택하고 출처 모드별로 정리된 목록을 접거나 펼칠 수 있습니다. 이 공통 설정은 선택한 복제 의류 전체에 적용됩니다.
 
 [제작 비용, 카테고리와 제작대]
-복제 의류 제작 비용은 원본 의류의 비용을 그대로 상속하거나, 직접 정한 여러 재료와 재료별 수량으로 바꿀 수 있습니다. 기본 직접 비용은 천 1개입니다. 제작 작업량은 원본 의류의 레시피 작업량을 상속하거나 모드 옵션에서 1 이상의 정수로 직접 지정할 수 있습니다. 직접 설정은 복제 의류 레시피에만 적용되며 원본 의류 Def는 변경하지 않습니다. Stuff 속성도 별도로 설정할 수 있습니다. costStuffCount는 원본 값을 상속하거나 기본 75를 포함한 정수값으로 직접 설정하며, stuffCategories는 원본 목록을 상속하거나 등록된 StuffCategoryDef 목록에서 여러 항목을 선택합니다. 기본 직접 선택은 Fabric과 Leathery이며 전체 선택·해제 및 개별 선택을 지원합니다. 이 값들은 복제 의류에만 적용되고 원본 Def는 변경하지 않습니다. 선택 옵션으로 복제 의류의 Thing Category를 Lilly_Costumes_Category 하나로 바꿀 수도 있습니다.
+복제 의류 제작 비용은 원본 의류의 비용을 그대로 상속하거나, 직접 정한 여러 재료와 재료별 수량으로 바꿀 수 있습니다. 기본 직접 비용은 천 1개입니다. 제작 작업량은 원본 의류의 레시피 작업량을 상속하거나 모드 옵션에서 1 이상의 정수로 직접 지정할 수 있습니다. 직접 설정은 복제 의류 레시피에만 적용되며 원본 의류 Def는 변경하지 않습니다. Stuff 속성도 설정할 수 있습니다. costStuffCount는 원본 상속 또는 정수 직접 설정(기본 75), stuffCategories는 원본 상속 또는 StuffCategoryDef 체크 목록(기본 Fabric·Leathery)을 지원합니다. 모드 옵션의 즉시 적용 버튼을 누르면 현재 생성된 복제 의류의 제작 재료·작업량·Stuff 속성과 기존 Make 레시피의 재료 필터·작업량을 게임 재시작 없이 갱신합니다. 기존 Bill의 사용자 재료 필터는 유지됩니다. 새 의류 생성, 이름, 스탯·태그, 제작대 모드 변경은 재시작이 필요합니다. 원본 Def는 변경하지 않습니다. 선택 옵션으로 복제 의류의 Thing Category를 Lilly_Costumes_Category 하나로 바꿀 수도 있습니다.
 
 레시피 제작대 설정에서는 원본 제작대 유지, 선택 제작대 추가, 선택 제작대로 교체, 레시피 없음 중에서 선택합니다. 모든 모드의 제작대를 검색하고 여러 제작대를 지정할 수 있으며, 제작대 전용 프리셋도 제공합니다. 원본 의류에 레시피 설정이 없는 경우 임의로 새 레시피를 만들지 않습니다.
 
@@ -65,11 +65,11 @@ The stat preview compares a temporary test pawn before and after wearing a selec
 
 A global preset stores apparel selection, name prefix/suffix, stat values, tags, body coverage, material costs, category settings, recipe mode, and worktable choices. Separate filter, stat, category, and worktable preset libraries remain independent.
 
-The recipe work amount can inherit the source apparel's setting or be overridden with a positive integer in Mod Settings. The mod options also configure `costStuffCount` (default 75) and the allowed `stuffCategories` (default Fabric and Leathery), each with an option to inherit the source apparel values. The overrides affect cloned apparel only and do not alter source Defs.
+Work amount, `costStuffCount` and `stuffCategories` support source inheritance or overrides. Apply Now refreshes these crafting settings and generated recipes for existing cloned apparel. New apparel, names, stats, tags and worktable modes still require a restart. Source Defs remain unchanged.
 
 Settings are stored in Mod Settings. Cloned apparel Defs and recipes are created at game startup, so restart the game after changing settings. Existing Defs are never overwritten when a generated DefName conflicts. Harmony is required.
 
 More details & source code: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner#readme
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.18.48</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.19.49</modVersion>
 </ModMetaData>

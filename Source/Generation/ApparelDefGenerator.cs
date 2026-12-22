@@ -14,6 +14,8 @@ namespace Lilly.ApparelStatCloner.Generation
         private static readonly MethodInfo MemberwiseCloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ApparelInterferenceCache = typeof(ApparelProperties).GetField("interferingBodyPartGroups", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo ThingDefAllRecipesCache = typeof(ThingDef).GetField("allRecipesCached", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipePremultipliedSmallIngredients =
+            typeof(RecipeDef).GetField("premultipliedSmallIngredients", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly Dictionary<ThingDef, ThingDef> GeneratedApparelSources =
             new Dictionary<ThingDef, ThingDef>();
 
@@ -127,6 +129,98 @@ namespace Lilly.ApparelStatCloner.Generation
             PrepareApparelProperties(preview);
 
             return preview;
+        }
+
+        /// <summary>
+        /// Applies current crafting cost, work amount and stuff settings to apparel Defs that
+        /// have already been generated in this running game. It deliberately does not create
+        /// new apparel Defs or change naming, apparel selection, stats, tags or worktable modes.
+        /// </summary>
+        public static int ApplyImmediateCraftingSettings(ApparelClonerSettings settings, out int updatedRecipeCount)
+        {
+            updatedRecipeCount = 0;
+            if (settings == null || GeneratedApparelSources.Count == 0)
+                return 0;
+
+            settings.EnsureDefaults();
+            int updatedApparelCount = 0;
+
+            foreach (KeyValuePair<ThingDef, ThingDef> pair in GeneratedApparelSources.ToList())
+            {
+                ThingDef clone = pair.Key;
+                ThingDef source = pair.Value;
+                if (clone == null || source == null || clone.apparel == null)
+                    continue;
+
+                try
+                {
+                    // Restore these fields from the source first so switching back to
+                    // inheritance removes the previous custom values cleanly.
+                    clone.costList = CloneCostList(source.costList);
+                    clone.costListForDifficulty = CloneCostListForDifficulty(source.costListForDifficulty);
+                    clone.costStuffCount = source.costStuffCount;
+                    clone.stuffCategories = source.stuffCategories == null
+                        ? new List<StuffCategoryDef>()
+                        : new List<StuffCategoryDef>(source.stuffCategories);
+                    clone.stuffCategorySummary = source.stuffCategorySummary;
+
+                    ApplyCosts(clone, settings);
+                    ApplyStuffSettings(clone, settings);
+
+                    if (clone.recipeMaker != null && source.recipeMaker != null)
+                    {
+                        clone.recipeMaker.workAmount = settings.UseCustomWorkAmount
+                            ? Math.Max(1, settings.CustomWorkAmount)
+                            : source.recipeMaker.workAmount;
+
+                        string recipePrefix = "Make_" + clone.defName;
+                        List<RecipeDef> recipes = DefDatabase<RecipeDef>.AllDefsListForReading
+                            .Where(recipe => recipe != null
+                                && (recipe.defName == recipePrefix
+                                    || recipe.defName.StartsWith(recipePrefix + "Bulk", StringComparison.Ordinal))
+                                && recipe.products != null
+                                && recipe.products.Any(product => product != null && product.thingDef == clone))
+                            .ToList();
+
+                        foreach (RecipeDef recipe in recipes)
+                        {
+                            // Rebuild ingredient filters because SetIngredients reads
+                            // MadeFromStuff, CostStuffCount, CostList and stuffCategories.
+                            recipe.fixedIngredientFilter = new ThingFilter();
+                            recipe.productHasIngredientStuff = false;
+                            RecipeDefGenerator.SetIngredients(recipe, clone, Math.Max(1, recipe.adjustedCount));
+                            recipe.regenerateOnDifficultyChange = clone.costListForDifficulty != null;
+
+                            // Mirror RecipeDefGenerator.CreateRecipeDefFromMaker, including
+                            // its adjusted-count handling for stat-derived work amounts.
+                            recipe.workAmount = clone.recipeMaker.workAmount * recipe.adjustedCount;
+                            if (recipe.adjustedCount != 1 && recipe.workAmount < 0f)
+                                recipe.workAmount = recipe.WorkAmountTotal(null) * recipe.adjustedCount;
+
+                            recipe.defaultIngredientFilter = clone.recipeMaker.defaultIngredientFilter;
+                            if (RecipePremultipliedSmallIngredients != null)
+                                RecipePremultipliedSmallIngredients.SetValue(recipe, null);
+                            updatedRecipeCount++;
+                        }
+                    }
+
+                    updatedApparelCount++;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Apparel Stat Cloner] 즉시 제작 설정 적용 실패: "
+                        + clone.defName + "\n" + ex);
+                }
+            }
+
+            if (updatedApparelCount > 0)
+            {
+                RefreshWorkTableRecipeCaches();
+                Log.Message("[Lilly Apparel Stat Cloner] 즉시 제작 설정 적용: "
+                    + updatedApparelCount + "개 의류, " + updatedRecipeCount + "개 레시피");
+            }
+
+            return updatedApparelCount;
         }
 
         public static bool TryGetGeneratedApparelSource(ThingDef generatedApparel, out ThingDef sourceApparel)

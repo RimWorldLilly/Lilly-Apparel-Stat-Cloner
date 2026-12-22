@@ -6,6 +6,7 @@ using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Lilly.ApparelStatCloner.Generation;
 using Lilly.ApparelStatCloner.Settings;
 using Lilly.ApparelStatCloner.UI;
 
@@ -57,7 +58,7 @@ namespace Lilly.ApparelStatCloner
             estimatedHeight += 245f;
             if (Settings.UseCustomCost)
                 estimatedHeight += Settings.CustomCostMaterials.Count * 32f + 72f;
-            estimatedHeight += 150f;
+            estimatedHeight += 220f;
             if (Settings.UseCustomStuffCategories)
                 estimatedHeight += GetAvailableStuffCategories().Count * 25f + 65f;
             // Reserve the vertical scrollbar gutter inside the content width. Widgets use
@@ -84,9 +85,9 @@ namespace Lilly.ApparelStatCloner
             DrawGlobalPresetControls(viewRect, y);
             y += 56f;
 
-            Widgets.Label(new Rect(0f, y, viewRect.width, 58f),
-                "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다.\n원본 의류는 변경하지 않으며, 이름과 복제 설정은 게임 재시작 후 반영됩니다.\n의류가 아닌 ThingDef는 처리하지 않습니다.");
-            y += 62f;
+            Widgets.Label(new Rect(0f, y, viewRect.width, 76f),
+                "선택한 원본 의류 ThingDef를 복제해 별도 의류 Def로 등록합니다.\n원본 의류는 변경하지 않습니다. 의류 선택, 이름, 스탯, 태그, 제작대 설정은 게임 재시작 후 반영됩니다.\n제작 비용·작업량·Stuff 설정은 아래 버튼으로 현재 복제 의류에 즉시 적용할 수 있습니다.\n의류가 아닌 ThingDef는 처리하지 않습니다.");
+            y += 80f;
 
             Widgets.Label(new Rect(0f, y, 150f, 24f), "Def 이름 앞에 추가할 문자열");
             Rect defNameRect = new Rect(154f, y, Mathf.Max(80f, viewRect.width - 154f), 24f);
@@ -366,6 +367,32 @@ namespace Lilly.ApparelStatCloner
                 }
             }
 
+            y += 10f;
+            if (Widgets.ButtonText(new Rect(0f, y, viewRect.width, 32f),
+                "현재 생성된 복제 의류에 제작 설정 즉시 적용"))
+            {
+                WriteSettings();
+                int updatedRecipes;
+                int updatedApparel = ApparelDefGenerator.ApplyImmediateCraftingSettings(Settings, out updatedRecipes);
+                if (updatedApparel > 0)
+                {
+                    Messages.Message(
+                        "즉시 적용 완료: 복제 의류 " + updatedApparel + "개, 제작 레시피 " + updatedRecipes
+                        + "개. 제작 레시피의 재료 허용 범위와 작업량을 갱신했습니다.",
+                        MessageTypeDefOf.PositiveEvent, false);
+                }
+                else
+                {
+                    Messages.Message(
+                        "현재 게임에서 즉시 갱신할 복제 의류가 없습니다. 의류 복제 설정을 확인하세요.",
+                        MessageTypeDefOf.RejectInput, false);
+                }
+            }
+            y += 36f;
+            Widgets.Label(new Rect(0f, y, viewRect.width, 40f),
+                "즉시 적용 범위: 제작 재료, costStuffCount, stuffCategories, 제작 작업량.\n의류 선택·Def 이름·스탯·태그·제작대 모드 변경은 게임 재시작이 필요합니다.");
+            y += 44f;
+
             Widgets.EndScrollView();
         }
 
@@ -385,7 +412,7 @@ namespace Lilly.ApparelStatCloner
             Rect nameRect = new Rect(0f, controlsY, nameWidth, 25f);
             globalPresetName = Widgets.TextField(nameRect, globalPresetName);
             TooltipHandler.TipRegion(nameRect,
-                "전체 설정 프리셋 이름입니다. 현재 선택 의류, 이름 접두사/접미사, 제작 비용, "
+                "전체 설정 프리셋 이름입니다. 현재 선택 의류, 이름 접두사/접미사, 제작 비용·작업량·Stuff 설정, "
                 + "스탯, 의류 태그/착용 부위, 레시피 모드와 제작대 선택을 함께 저장합니다.");
 
             Rect saveRect = new Rect(nameRect.xMax + gap, controlsY, saveWidth, 25f);
@@ -472,7 +499,8 @@ namespace Lilly.ApparelStatCloner
 
             Messages.Message(
                 "전체 설정 프리셋을 불러왔습니다: " + preset.Name
-                + " 복제 의류 Def 변경 사항은 게임 재시작 후 반영됩니다.",
+                + " 제작 비용·작업량·Stuff 변경은 [현재 생성된 복제 의류에 제작 설정 즉시 적용] 버튼으로 반영할 수 있습니다. "
+                + "의류 선택·이름·스탯·태그·제작대 변경은 게임 재시작 후 반영됩니다.",
                 MessageTypeDefOf.PositiveEvent, false);
         }
 
