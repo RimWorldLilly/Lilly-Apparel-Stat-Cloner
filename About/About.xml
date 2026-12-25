@@ -48,6 +48,16 @@ Apparel Tags는 직접 추가·수정·삭제합니다. Trade Tags는 추가할 
 Lilly Apparel Stat Cloner is a RimWorld 1.7 mod that clones selected apparel ThingDefs without modifying originals. It provides apparel filters, configurable names, Base/Factor/Offset stat editing, apparel tags and body coverage, recipe cost/work amount and Stuff overrides, worktable modes, a dedicated apparel worktable, storage-filter support, stat preview, and global or separate presets. Apply Now refreshes crafting settings and existing Make recipes for cloned apparel while preserving Bill ingredient restrictions. New apparel, names, stats, tags, and worktable changes require a restart. Harmony is required.
 
 More details & source code: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner#readme
-]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.19.50</modVersion>
+]]>
+
+[저작권 및 라이선스]
+저작권자: Copyright (C) 2026 Lilly
+라이선스: GNU General Public License v3.0 only (GPL-3.0-only)
+라이선스 전문: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner/blob/main/LICENSE
+
+[Copyright &amp; License]
+Copyright holder: Copyright (C) 2026 Lilly
+License: GNU General Public License v3.0 only (GPL-3.0-only)
+Full license text: https://github.com/RimWorldLilly/Lilly-Apparel-Stat-Cloner/blob/main/LICENSE</description>
+  <modVersion IgnoreIfNoMatchingField="True">1.19.51</modVersion>
 </ModMetaData>
